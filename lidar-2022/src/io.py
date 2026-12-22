@@ -13,7 +13,6 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
-from dotenv import load_dotenv
 
 
 def project_root() -> Path:
@@ -30,6 +29,7 @@ def load_config(path: str = "config.yaml") -> dict:
 
 def load_secrets() -> None:
     """Load .env into os.environ. Call before reading any secrets."""
+    from dotenv import load_dotenv          # lazy: scripts that never read secrets do not need python-dotenv
     load_dotenv(project_root() / ".env")
 
 

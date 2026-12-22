@@ -57,17 +57,19 @@ def drive_inventory(root: str | Path) -> pd.DataFrame:
 def header_index(paths: list[Path]) -> pd.DataFrame:
     """Header-only read per tile (fast even over the network)."""
     import laspy
+    from src.rio import tile_epsg
     rows = []
     for p in paths:
         try:
             with laspy.open(p) as f:
                 h = f.header
                 try:
-                    epsg = h.parse_crs().to_epsg()
+                    epsg = tile_epsg(h)
                 except Exception:
                     epsg = None
                 rows.append({"tile": p.name, "path": str(p), "points": h.point_count, "gb": p.stat().st_size / 1e9,
                              "xmin": h.mins[0], "ymin": h.mins[1], "xmax": h.maxs[0], "ymax": h.maxs[1],
+                             "zmin": h.mins[2], "zmax": h.maxs[2],
                              "pts_per_m2": h.point_count / max((h.maxs[0] - h.mins[0]) * (h.maxs[1] - h.mins[1]), 1),
                              "point_format": h.point_format.id, "version": str(h.version), "epsg": epsg})
         except Exception as e:
@@ -90,7 +92,10 @@ def sample_classification(path: Path, n: int = 1_000_000, ground_class: int = 2)
 # Per-tile processing
 # ---------------------------------------------------------------------------
 
-def _build_dtm(xg, yg, zg, bounds, res):
+def _build_dtm(xg, yg, zg, bounds, res, max_fill_m=None):
+    """Mean class-2 elevation per cell, nearest-filled, 3x3 smoothed. The filled surface is what normalizes
+    heights. Also returns a mask of cells farther than max_fill_m from any ground point (open water, building
+    interiors, tile slivers); the published DTM carries NoData there instead of the interpolated value."""
     xmin, ymin, xmax, ymax = bounds
     nc = int(np.ceil((xmax - xmin) / res)) + 1
     nr = int(np.ceil((ymax - ymin) / res)) + 1
@@ -99,10 +104,38 @@ def _build_dtm(xg, yg, zg, bounds, res):
     s = np.zeros((nr, nc)); n = np.zeros((nr, nc))
     np.add.at(s, (ri, ci), zg); np.add.at(n, (ri, ci), 1)
     dtm = np.where(n > 0, s / np.maximum(n, 1), np.nan)
+    far = np.zeros((nr, nc), dtype=bool)
     if np.isnan(dtm).any():
-        _, (ir, ic) = ndimage.distance_transform_edt(np.isnan(dtm), return_indices=True)
+        dist, (ir, ic) = ndimage.distance_transform_edt(np.isnan(dtm), return_indices=True)
         dtm = dtm[ir, ic]
-    return ndimage.uniform_filter(dtm, 3, mode="nearest")
+        if max_fill_m:
+            far = dist * res > max_fill_m
+    return ndimage.uniform_filter(dtm, 3, mode="nearest"), far
+
+
+def _footprint_mask(tr, native_bounds, bounds, shape, res=1.0):
+    """True for output pixels whose centres fall inside the tile's native footprint. With a CRS change the
+    native square is slightly rotated in the working CRS, so the envelope has slivers this tile has no data for."""
+    if tr.identity:
+        return np.ones(shape, dtype=bool)
+    nr, nc = shape
+    cx = bounds[0] + (np.arange(nc) + 0.5) * res
+    cy = bounds[3] - (np.arange(nr) + 0.5) * res
+    gx, gy = np.meshgrid(cx, cy)
+    ux, uy = tr.inverse(gx.ravel(), gy.ravel())
+    xmin, ymin, xmax, ymax = native_bounds
+    return ((ux >= xmin) & (ux < xmax) & (uy >= ymin) & (uy < ymax)).reshape(shape)
+
+
+def _fill_holes(a, min_neighbours=5):
+    """Fill empty cells that have at least min_neighbours finite cells in their 3x3 with the neighbour mean."""
+    fin = np.isfinite(a)
+    s = ndimage.convolve(np.where(fin, a, 0.0), np.ones((3, 3)), mode="constant")
+    n = ndimage.convolve(fin.astype(float), np.ones((3, 3)), mode="constant")
+    fill = ~fin & (n >= min_neighbours)
+    out = a.copy()
+    out[fill] = s[fill] / n[fill]
+    return out
 
 
 def _accumulate(acc, hist, x, y, hag, first, cls, nret, grid, band, ground_class, use_first):
@@ -148,37 +181,73 @@ def _write_normalized_inmemory(las, x, y, z, dtm, bounds, res, src, args, L):
 
 def process_tile(args: dict) -> dict:
     """
-    One tile: stage locally (optional), DTM from ground class, HAG, 1 m CHM tile, 30 m partial.
+    Pool entry point. Never raises: a bad tile comes back as status "error: ..." so one corrupt file cannot end
+    a multi-day run, and the staged copy is always removed. Tiles with no ground (open lake) leave a marker in
+    partial_dir so reruns skip them; errors leave nothing, so reruns retry them.
+    """
+    src = Path(args["path"])
+    marker = Path(args["partial_dir"]) / (src.stem + ".noground")
+    if marker.exists():
+        return {"tile": src.name, "status": "skipped (no ground)", "seconds": 0}
+    t0 = time.time()
+    try:
+        r = _process_tile(args)
+        if r["status"].startswith("no ground"):
+            marker.write_text(r["status"])
+        return r
+    except Exception as e:
+        return {"tile": src.name, "status": f"error: {type(e).__name__}: {e}", "seconds": round(time.time() - t0, 1)}
+    finally:
+        if args.get("scratch"):
+            for p in (Path(args["scratch"]) / src.name, Path(args["scratch"]) / (src.name + ".part")):
+                try: p.unlink(missing_ok=True)
+                except OSError: pass
+
+
+def _process_tile(args: dict) -> dict:
+    """
+    One tile: stage locally (optional), transform x, y to the working CRS, DTM from ground class, HAG,
+    1 m CHM, DSM, and DTM tiles, and the 30 m partial.
     args keys: path, grid (x0, y1, g, nrow, ncol), cfg_lidar, wcrs, chm_dir, partial_dir,
-               scratch (or None), in_memory_max_points, normalized_dir (or None), dtm_dir (or None)
-    Returns a small dict of stats; writes <partial_dir>/<tile>.npz and <chm_dir>/<tile>_chm1m.tif.
+               scratch (or None), in_memory_max_points, normalized_dir (or None), dtm_dir (or None),
+               dsm_dir (or None), src_epsg (tile CRS; None means already in wcrs)
+    Returns a small dict of stats; writes <partial_dir>/<tile>.npz and <chm_dir>/<tile>_chm1m.tif, plus DTM and DSM tiles.
+    Normalized LAZ copies keep the tile's native x, y and CRS; only heights are added.
     """
     import laspy
-    import rasterio
-    from rasterio.transform import from_origin
+    from src import rio
 
     t0 = time.time()
     src = Path(args["path"]); L = args["cfg_lidar"]; grid = args["grid"]
     x0, y1, g, nrow, ncol = grid
+    wepsg = rio.epsg_of(args["wcrs"]); nodata = L["nodata"]
     partial = Path(args["partial_dir"]) / (src.stem + ".npz")
     chm_out = Path(args["chm_dir"]) / (src.stem + "_chm1m.tif")
     dtm_dir = Path(args["dtm_dir"]) if args.get("dtm_dir") else None
     dtm_out = dtm_dir / (src.stem + "_dtm1m.tif") if dtm_dir else None
-    if partial.exists() and chm_out.exists() and (dtm_out is None or dtm_out.exists()):
+    dsm_dir = Path(args["dsm_dir"]) if args.get("dsm_dir") else None
+    dsm_out = dsm_dir / (src.stem + "_dsm1m.tif") if dsm_dir else None
+    if partial.exists() and chm_out.exists() and all(p is None or p.exists() for p in (dtm_out, dsm_out)):
         return {"tile": src.name, "status": "skipped (done)", "seconds": 0}
 
     # stage locally: one network read instead of two decompression passes over the wire
     local = src
     if args.get("scratch"):
         local = Path(args["scratch"]) / src.name
-        if not local.exists():
-            shutil.copy2(src, local)
+        if not local.exists() or local.stat().st_size != src.stat().st_size:     # a killed copy leaves a short file
+            part = local.with_name(local.name + ".part")
+            shutil.copyfile(src, part)
+            part.replace(local)
     read_s = time.time() - t0
 
     with laspy.open(local) as f:
         h = f.header
         n_pts = h.point_count
-        bounds = (np.floor(h.mins[0]), np.floor(h.mins[1]), np.ceil(h.maxs[0]), np.ceil(h.maxs[1]))
+        native = (float(h.mins[0]), float(h.mins[1]), float(h.maxs[0]), float(h.maxs[1]))
+        tile_epsg = args.get("src_epsg") or rio.tile_epsg(h) or wepsg
+    tr = rio.Transformer(tile_epsg, wepsg, native)
+    bounds = tr.bounds_dst(native, pad=1.0) if not tr.identity else \
+        (np.floor(native[0]), np.floor(native[1]), np.ceil(native[2]), np.ceil(native[3]))
     res = L["dtm_res_m"]; gc = L["ground_class"]; band = tuple(L["mid_canopy_band_m"])
     use_first = L["point_metrics_use_first_returns_for_cover"]
 
@@ -194,12 +263,18 @@ def process_tile(args: dict) -> dict:
     hist = np.zeros((sub_rows, sub_cols, N_BINS), dtype=np.uint32)
     cw = int(bounds[2] - bounds[0]); ch = int(bounds[3] - bounds[1])
     chm = np.full((ch, cw), -1.0, dtype="float32")
+    dsm = np.full((ch, cw), -np.inf, dtype="float64")
 
     def handle_points(x, y, z, rn, cls, nret, dtm):
         dr = np.clip(((bounds[3] - y) / res).astype(int), 0, dtm.shape[0] - 1)
         dc = np.clip(((x - bounds[0]) / res).astype(int), 0, dtm.shape[1] - 1)
         hag = z - dtm[dr, dc]
-        keep = (hag > -1.0) & (hag <= L["max_hag_m"]) & ~np.isin(cls, NOISE_CLASSES) & ~np.isin(cls, NONVEG_CLASSES)
+        valid = (hag > -1.0) & (hag <= L["max_hag_m"]) & ~np.isin(cls, NOISE_CLASSES)
+        # DSM: highest first return of any non-noise class (roofs, water, and bridges included), absolute elevation
+        f = valid & (rn == 1)
+        cr = np.clip((bounds[3] - y[f]).astype(int), 0, ch - 1); cc = np.clip((x[f] - bounds[0]).astype(int), 0, cw - 1)
+        np.maximum.at(dsm, (cr, cc), z[f])
+        keep = valid & ~np.isin(cls, NONVEG_CLASSES)
         x, y, hag, rn, cls, nret = x[keep], y[keep], np.clip(hag[keep], 0, None), rn[keep], cls[keep], nret[keep]
         first = rn == 1
         cr = np.clip((bounds[3] - y[first]).astype(int), 0, ch - 1); cc = np.clip((x[first] - bounds[0]).astype(int), 0, cw - 1)
@@ -207,14 +282,15 @@ def process_tile(args: dict) -> dict:
         _accumulate(acc, hist, x, y, hag, first, cls, nret, sub_grid, band, gc, use_first)
 
     n_ground = 0
+    max_fill = L.get("dtm_max_fill_m", 10)
     if n_pts <= args.get("in_memory_max_points", 60_000_000):
         las = laspy.read(local)                       # single decompression
-        x = np.asarray(las.x); y = np.asarray(las.y); z = np.asarray(las.z)
+        x, y = tr.forward(np.asarray(las.x), np.asarray(las.y)); z = np.asarray(las.z)
         cls = np.asarray(las.classification); rn = np.asarray(las.return_number); nret = np.asarray(las.number_of_returns)
         gm = cls == gc; n_ground = int(gm.sum())
         if n_ground < L["min_ground_points_per_tile"]:
             return {"tile": src.name, "status": f"no ground ({n_ground})", "seconds": time.time() - t0}
-        dtm = _build_dtm(x[gm], y[gm], z[gm], bounds, res)
+        dtm, far = _build_dtm(x[gm], y[gm], z[gm], bounds, res, max_fill)
         for s in range(0, len(x), 5_000_000):
             e = s + 5_000_000
             handle_points(x[s:e], y[s:e], z[s:e], rn[s:e], cls[s:e], nret[s:e], dtm)
@@ -226,11 +302,13 @@ def process_tile(args: dict) -> dict:
         with laspy.open(local) as f:
             for pts in f.chunk_iterator(5_000_000):
                 m = np.asarray(pts.classification) == gc
-                gx.append(np.asarray(pts.x)[m]); gy.append(np.asarray(pts.y)[m]); gz.append(np.asarray(pts.z)[m])
+                tx, ty = tr.forward(np.asarray(pts.x)[m], np.asarray(pts.y)[m])
+                gx.append(tx); gy.append(ty); gz.append(np.asarray(pts.z)[m])
         gx, gy, gz = map(np.concatenate, (gx, gy, gz)); n_ground = len(gz)
         if n_ground < L["min_ground_points_per_tile"]:
             return {"tile": src.name, "status": f"no ground ({n_ground})", "seconds": time.time() - t0}
-        dtm = _build_dtm(gx, gy, gz, bounds, res)
+        dtm, far = _build_dtm(gx, gy, gz, bounds, res, max_fill)
+        del gx, gy, gz
         writer = None
         if args.get("normalized_dir"):
             out_laz = Path(args["normalized_dir"]) / (src.stem + "_hag.laz")
@@ -239,37 +317,42 @@ def process_tile(args: dict) -> dict:
             writer = laspy.open(out_laz, mode="w", header=hdr)
         with laspy.open(local) as f:
             for pts in f.chunk_iterator(5_000_000):
-                handle_points(np.asarray(pts.x), np.asarray(pts.y), np.asarray(pts.z),
+                px, py = tr.forward(np.asarray(pts.x), np.asarray(pts.y))
+                handle_points(px, py, np.asarray(pts.z),
                               np.asarray(pts.return_number), np.asarray(pts.classification), np.asarray(pts.number_of_returns), dtm)
-                if writer is not None:                 # chunked path: z becomes height above ground
-                    dr = np.clip(((bounds[3] - np.asarray(pts.y)) / res).astype(int), 0, dtm.shape[0] - 1)
-                    dc = np.clip(((np.asarray(pts.x) - bounds[0]) / res).astype(int), 0, dtm.shape[1] - 1)
+                if writer is not None:                 # chunked path: z becomes height above ground; x, y stay native
+                    dr = np.clip(((bounds[3] - py) / res).astype(int), 0, dtm.shape[0] - 1)
+                    dc = np.clip(((px - bounds[0]) / res).astype(int), 0, dtm.shape[1] - 1)
                     pts.z = np.asarray(pts.z) - dtm[dr, dc]
                     writer.write_points(pts)
         if writer is not None:
             writer.close()
 
-    # bare earth: the same DTM used for normalization, cropped to the tile bounds
+    # 1 m tiles are masked to the tile's own footprint so a reprojected tile's envelope slivers stay NoData
+    foot = _footprint_mask(tr, native, bounds, (ch, cw))
+
+    # bare earth: the DTM used for normalization, cropped to the tile, NoData beyond dtm_max_fill_m from ground
     if dtm_out is not None:
-        dtm_dir.mkdir(parents=True, exist_ok=True)
         d = dtm[:ch, :cw].astype("float32")
-        with rasterio.open(dtm_out, "w", driver="GTiff", height=d.shape[0], width=d.shape[1], count=1, dtype="float32", crs=args["wcrs"],
-                           transform=from_origin(bounds[0], bounds[3], res, res), nodata=L["nodata"], tiled=True, compress="deflate") as dst:
-            dst.write(d, 1)
+        d[far[:ch, :cw] | ~foot] = nodata
+        rio.write_tif(dtm_out, d, bounds[0], bounds[3], res, wepsg, nodata)
+
+    # DSM: small holes filled from neighbours, NoData elsewhere
+    if dsm_out is not None:
+        s = _fill_holes(np.where(np.isfinite(dsm), dsm, np.nan))
+        s[~np.isfinite(s) | ~foot] = nodata
+        rio.write_tif(dsm_out, s, bounds[0], bounds[3], 1, wepsg, nodata)
 
     # CHM pit fill and write
     nod = chm < 0
     med = ndimage.median_filter(np.where(nod, 0, chm), 3)
-    chm = np.where(nod & (med > 2), med, chm); chm[chm < 0] = L["nodata"]
-    with rasterio.open(chm_out, "w", driver="GTiff", height=ch, width=cw, count=1, dtype="float32", crs=args["wcrs"],
-                       transform=from_origin(bounds[0], bounds[3], 1, 1), nodata=L["nodata"], tiled=True, compress="deflate") as dst:
-        dst.write(chm, 1)
+    chm = np.where(nod & (med > 2), med, chm); chm[chm < 0] = nodata
+    chm[~foot] = nodata
+    rio.write_tif(chm_out, chm, bounds[0], bounds[3], 1, wepsg, nodata)
     np.savez_compressed(partial, r_off=r_off, c_off=c_off, hist=hist, **acc)
 
-    if args.get("scratch") and local != src:
-        try: local.unlink()
-        except OSError: pass
     return {"tile": src.name, "status": "ok", "points": n_pts, "ground": n_ground, "gb": src.stat().st_size / 1e9,
+            "tile_epsg": tile_epsg, "transform_fit_mm": round(tr.fit_err_m * 1000, 3),
             "copy_seconds": round(read_s, 1), "seconds": round(time.time() - t0, 1)}
 
 

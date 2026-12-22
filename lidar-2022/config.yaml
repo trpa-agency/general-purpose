@@ -21,13 +21,17 @@ lidar:
   # 00a_las_to_chm: raw 2022 LAS/LAZ tiles -> DTM, 1 m CHM tiles, and point-based 30 m metrics.
   las_dir: "\\\\vcenter2\\GIS_DATA\\LiDAR\\2022\\LAZ"   # ~2 TB LAZ archive on the network share; walked recursively (synthetic run ignores this)
   las_glob: "*.la[sz]"
-  aoi: "data/raw/cwhr_veg.gpkg"                     # boundary file/URL; tiles whose header bounds miss it are skipped (use the Basin boundary or CWHR layer; REST URL ok)
+  aoi: "https://maps.trpa.org/server/rest/services/Boundaries/FeatureServer/4"   # TRPA Boundary; tiles that miss the buffered AOI are skipped (file path also ok)
+  aoi_buffer_m: 500                                 # keep a ring of tiles outside the boundary so terrain windows and crowns at the edge are whole
+  tile_crs: auto                                    # auto = read each tile's header (3DEP: expect NAD83(2011) UTM 11N, EPSG 6340); or "EPSG:6340" to force
+  dsm_tiles_dir: "data/processed/dsm_1m_tiles"      # highest first return per 1 m cell, any non-noise class, absolute elevation
+  dtm_max_fill_m: 10                                # published DTM is NoData farther than this from a ground point (open water, big roofs)
   local_scratch: "C:\\lidar_scratch"                # local disk on the 32 GB server; one tile per worker staged here, deleted after
   workers: 3                                        # 32 GB server: 3 workers x ~4 GB peak each leaves headroom; raise to 4 only if RAM stays under 20 GB
   in_memory_max_points: 40000000                    # 40 M points ~ 2.5-3 GB per worker; larger tiles use the chunked two-pass path
   partials_dir: "data/processed/point_metrics_tiles"  # one .npz per tile; delete a tile's .npz to reprocess it
   publish_dir: "\\\\vcenter2\\GIS_DATA\\LiDAR\\2022\\Derived"   # final products copied here at the end: 30 m metric rasters, CHM tiles + VRT, tile index
-  normalized_dir: "\\\\vcenter2\\GIS_DATA\\LiDAR\\2022\\LAZ_Basin_HAG"   # optional: AOI-filtered, height-normalized LAZ written once per tile (null to skip). ~1 TB free on the drive makes this worthwhile
+  normalized_dir: "F:/GIS/PROJECTS/ForestHealth_Intiative/LiDAR_2022/LAZ_HAG"   # height-normalized LAZ per AOI tile, about the size of the AOI share of the archive (likely hundreds of GB); null = skip
   normalized_write_extra_dim: true                  # in-memory path: keep z, add HeightAboveGround extra dim; chunked path always writes z = HAG
   classification_sample_tiles: 25                   # random tiles to sample for ground/unclassified share in the pre-flight
   engine: "laspy"                                   # "laspy" (pure Python) or "arcpy" (LAS dataset tools)
@@ -69,7 +73,22 @@ taos:
   density_min_height_m: 3.0
 
 run:
-  synthetic: true        # true = four small fake tiles so the chain runs in seconds; false = the 2022 archive
+  synthetic: true        # notebooks only: true = four small fake tiles. scripts/lidar_server.py ignores this and uses --synthetic
+
+server:
+  # scripts/lidar_server.py. Resume state (partials, 1 m tiles, logs) stays in the clone on the server's local disk;
+  # finished products are copied to out_root. Source LAZ on vcenter2 is only ever read.
+  out_root: "F:/GIS/PROJECTS/ForestHealth_Intiative/LiDAR_2022"
+  header_threads: 16                                # parallel header reads in preflight (network latency bound, not CPU)
+
+terrain:
+  # scripts/lidar_server.py terrain: predictors from the 1 m DTM, averaged to res_m, on the same origin as the 30 m grid
+  res_m: 10
+  tpi_radii_m: [150, 500]
+  water:                                            # burned into a grid for distance to water; drop entries to change what counts
+    - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/30", where: "1=1"}   # NHD Flowline (all, intermittent included)
+    - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/29", where: "1=1"}   # NHD Waterbody
+    - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/1", where: "1=1"}    # Lake Tahoe
 
 # Preview only: 00_lidar's sanity cell shows how p95 splits under these breaks. The authoritative
 # values live in ForestHealth/plot-network-design/config.yaml (strata.height_breaks_m); keep them in step.

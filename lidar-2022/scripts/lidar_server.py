@@ -1,0 +1,471 @@
+"""
+scripts/lidar_server.py - run the 2022 LiDAR processing on the server, one stage at a time.
+
+Run from the lidar-2022 folder of the server's clone, with the Python that has laspy (see docs/SERVER_RUN.md):
+
+    python scripts\\lidar_server.py check                packages, paths, write access, and free space on this machine
+    python scripts\\lidar_server.py preflight            minutes: what is on the drive, CRS, AOI tiles, ground share
+    python scripts\\lidar_server.py tiles --limit 5      5 random AOI tiles, to time a tile and look at the output
+    python scripts\\lidar_server.py tiles                every AOI tile; resumable, finished tiles are skipped
+    python scripts\\lidar_server.py merge                30 m metric rasters from the tile partials
+    python scripts\\lidar_server.py terrain              DTM-derived predictors at terrain.res_m
+    python scripts\\lidar_server.py publish              copy products, VRTs, logs, and a config snapshot to server.out_root
+    python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, publish
+
+    --synthetic     fake tiles in UTM 11N under data/, nothing read from or written to the share or F:
+    --workers N     override lidar.workers for the tiles stage
+    --tiles A,B     process only these tile names (stems or file names)
+
+Everything a stage needs from an earlier stage is a file in outputs/ (or outputs/_synthetic/), so stages can be
+run on different days, and `tiles` can be stopped and rerun at any time.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))          # module level so spawned tile workers can import src
+if (ROOT / ".pkgs").exists():
+    sys.path.append(str(ROOT / ".pkgs"))   # laspy and lazrs, pip-installed here so arcgispro-py3 stays untouched
+os.chdir(ROOT)
+
+import numpy as np
+import pandas as pd
+
+from src.io import load_config, get_logger
+from src import lidar, rio
+
+METRIC_NAMES = {"cover": "lidar2022_cover_30m.tif", "cover5": "lidar2022_cover5m_30m.tif", "p95": "lidar2022_p95_30m.tif",
+                "mid_canopy_frac": "lidar2022_midcanopy_30m.tif", "return_density": "lidar2022_return_density_30m.tif",
+                "ground_density": "lidar2022_ground_density_30m.tif", "solid_frac": "lidar2022_solid_frac_30m.tif"}
+TILE_SETS = [("chm", "chm_tiles_dir", "chm_2022_1m.vrt"), ("dtm", "dtm_tiles_dir", "dtm_2022_1m.vrt"),
+             ("dsm", "dsm_tiles_dir", "dsm_2022_1m.vrt")]
+
+
+# ---------------------------------------------------------------------------
+# Paths and state
+# ---------------------------------------------------------------------------
+
+def setup(synthetic: bool):
+    cfg = load_config()
+    L = cfg["lidar"]
+    if synthetic:
+        base = Path("data/processed/_synthetic")
+        st = {"out": Path("outputs/_synthetic"), "publish": Path("outputs/_synthetic/publish"),
+              "las_dir": Path("data/raw/las_2022_synthetic"), "scratch": None, "normalized": base / "laz_hag",
+              "partials": base / "point_metrics_tiles", "chm_tiles_dir": base / "chm_1m_tiles",
+              "dtm_tiles_dir": base / "dtm_1m_tiles", "dsm_tiles_dir": base / "dsm_1m_tiles"}
+    else:
+        st = {"out": Path(cfg["paths"]["outputs"]), "publish": Path(cfg["server"]["out_root"]),
+              "las_dir": Path(L["las_dir"]), "scratch": L.get("local_scratch"), "normalized": L.get("normalized_dir"),
+              "partials": Path(L["partials_dir"]), "chm_tiles_dir": Path(L["chm_tiles_dir"]),
+              "dtm_tiles_dir": Path(L["dtm_tiles_dir"]), "dsm_tiles_dir": Path(L["dsm_tiles_dir"])}
+    for k in ("out", "partials", "chm_tiles_dir", "dtm_tiles_dir", "dsm_tiles_dir"):
+        Path(st[k]).mkdir(parents=True, exist_ok=True)
+    st["synthetic"] = synthetic
+    return cfg, st
+
+
+def save_grid(st, grid):
+    (st["out"] / "grid.json").write_text(json.dumps({"x0": grid[0], "y1": grid[1], "g": grid[2], "nrow": grid[3], "ncol": grid[4]}))
+
+
+def load_grid(st):
+    p = st["out"] / "grid.json"
+    if not p.exists():
+        raise SystemExit("No grid.json: run the preflight stage first")
+    d = json.loads(p.read_text())
+    return (d["x0"], d["y1"], d["g"], d["nrow"], d["ncol"])
+
+
+# ---------------------------------------------------------------------------
+# Synthetic tiles (UTM 11N, so the zone 11 to zone 10 transform is exercised)
+# ---------------------------------------------------------------------------
+
+SYNTHETIC_IN_MEMORY_MAX = 350_000      # tile 0 is larger than this, so both the in-memory and chunked paths run
+
+
+def write_synthetic_tiles(las_dir: Path, log, n_side=2, size=500):
+    import laspy
+    from laspy.vlrs.known import WktCoordinateSystemVlr
+    las_dir.mkdir(parents=True, exist_ok=True)
+    wkt = rio.srs(26911).ExportToWkt()
+    rng = np.random.default_rng(3)
+    ox, oy = 240000.0, 4320000.0                      # UTM 11N just east of 120 W, near the Basin
+    k = 0
+    for i in range(n_side):
+        for j in range(n_side):
+            out = las_dir / f"synthetic_11N_{k}.laz"; n = 400_000 if k == 0 else 300_000; k += 1
+            if out.exists():
+                continue
+            x = rng.uniform(ox + i * size, ox + (i + 1) * size, n); y = rng.uniform(oy + j * size, oy + (j + 1) * size, n)
+            ground_z = 2400 + 0.08 * (x - ox) + 15 * np.sin((y - oy) / 200)
+            stand_h = np.clip(10 + 12 * np.sin(x / 90) * np.cos(y / 70) + rng.normal(0, 2, n), 0, 40)
+            is_ground = rng.random(n) < 0.35
+            hag = np.where(is_ground, 0.0, stand_h * rng.beta(4, 1.5, n))
+            hdr = laspy.LasHeader(point_format=6, version="1.4")
+            hdr.offsets = [ox, oy, 2000]; hdr.scales = [0.01, 0.01, 0.01]
+            hdr.global_encoding.wkt = True
+            hdr.vlrs.append(WktCoordinateSystemVlr(wkt))
+            las = laspy.LasData(hdr); las.x = x; las.y = y; las.z = ground_z + hag
+            las.classification = np.where(is_ground, 2, 1).astype("uint8")
+            nret = np.where(is_ground, np.where(rng.random(n) < 0.5, 2, 1), np.where(rng.random(n) < 0.75, 3, 1)).astype("uint8")
+            las.number_of_returns = nret
+            las.return_number = np.where(is_ground, nret, 1).astype("uint8")
+            las.write(out)
+    log.info(f"Synthetic tiles (EPSG 26911) in {las_dir}")
+
+
+# ---------------------------------------------------------------------------
+# Stages
+# ---------------------------------------------------------------------------
+
+def _free_gb(path) -> float:
+    p = Path(path).absolute()
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    return shutil.disk_usage(p).free / 1e9 if p.exists() else float("nan")
+
+
+def stage_check(cfg, st, log, args):
+    """Everything that can be wrong with the machine, reported at once instead of one failure per run."""
+    import importlib
+    L = cfg["lidar"]; bad = []
+    for m in ("numpy", "pandas", "scipy", "yaml", "requests", "osgeo", "laspy", "lazrs"):
+        try:
+            mod = importlib.import_module(m)
+            log.info(f"ok    package {m} {getattr(mod, '__version__', '')}")
+        except Exception as e:
+            bad.append(f"package {m}: {e}")
+    if not st["las_dir"].exists():
+        if not st["synthetic"]:
+            bad.append(f"cannot read {st['las_dir']} (share not reachable for this user)")
+    else:
+        log.info(f"ok    source {st['las_dir']}")
+    targets = {"publish": st["publish"], "normalized LAZ": st["normalized"], "scratch": st["scratch"], "clone": ROOT}
+    for name, p in targets.items():
+        if not p:
+            continue
+        try:
+            Path(p).mkdir(parents=True, exist_ok=True)
+            t = Path(p) / f"_write_test_{os.getpid()}.tmp"
+            t.write_text("x"); t.unlink()
+            log.info(f"ok    {name} {p} is writable, {_free_gb(p):,.0f} GB free")
+        except OSError as e:
+            bad.append(f"{name} {p}: {e}")
+    if not st["synthetic"] and str(L.get("aoi", "")).startswith("http"):
+        try:
+            n = len(rio.fetch_geoms(L["aoi"], rio.epsg_of(cfg["crs"]["working"])))
+            log.info(f"ok    AOI service returned {n} feature(s)")
+        except Exception as e:
+            bad.append(f"AOI service: {e}")
+    for b in bad:
+        log.error(f"FAIL  {b}")
+    if bad:
+        raise SystemExit(f"{len(bad)} problem(s) above; fix them before preflight")
+
+
+def stage_preflight(cfg, st, log, args):
+    L = cfg["lidar"]; wepsg = rio.epsg_of(cfg["crs"]["working"]); g = cfg["crs"]["lidar_grid_m"]
+    out = st["out"]; las_dir = st["las_dir"]
+    if st["synthetic"]:
+        write_synthetic_tiles(las_dir, log)
+    if not las_dir.exists():
+        raise SystemExit(f"Cannot see {las_dir}. Is the share reachable from this machine and this user?")
+
+    t0 = time.time()
+    inv = lidar.drive_inventory(las_dir)
+    inv.to_csv(out / "drive_inventory.csv", index=False)
+    log.info(f"Inventory of {las_dir}: {int(inv['files'].sum()):,} files, {inv['gb'].sum():,.1f} GB, {time.time() - t0:,.0f} s")
+    for ext, r in inv.groupby("ext")[["files", "gb"]].sum().sort_values("gb", ascending=False).head(8).iterrows():
+        log.info(f"    {ext or '(none)':8s} {int(r['files']):>7,} files {r['gb']:>9,.1f} GB")
+
+    tiles = sorted(las_dir.rglob(L["las_glob"]))
+    log.info(f"{len(tiles):,} LAS/LAZ files; reading headers with {cfg['server']['header_threads']} threads")
+    t0 = time.time()
+    n_thr = int(cfg["server"]["header_threads"])
+    chunks = [tiles[i::n_thr] for i in range(n_thr)]
+    with ThreadPoolExecutor(n_thr) as ex:
+        idx = pd.concat([d for d in ex.map(lidar.header_index, chunks) if len(d)], ignore_index=True)
+    log.info(f"Headers read in {time.time() - t0:,.0f} s")
+    if "error" in idx:
+        bad = idx[idx["error"].notna()]
+        if len(bad):
+            log.warning(f"{len(bad)} tiles failed to open (listed in las_tile_index.csv); first: {bad['tile'].head(3).tolist()}")
+        idx = idx[idx["error"].isna()].copy()
+
+    # tile CRS: header, or forced by lidar.tile_crs
+    forced = None if str(L.get("tile_crs", "auto")).lower() == "auto" else rio.epsg_of(L["tile_crs"])
+    if forced:
+        idx["epsg"] = forced
+    counts = idx["epsg"].fillna(-1).astype(int).value_counts()
+    log.info("Tile CRS: " + ", ".join(f"EPSG {k if k > 0 else 'none'}: {v:,}" for k, v in counts.items()))
+    if (idx["epsg"].isna()).any():
+        log.warning(f"{int(idx['epsg'].isna().sum())} tiles carry no CRS; they will be treated as EPSG {wepsg}. "
+                    "Set lidar.tile_crs if that is wrong.")
+    idx["epsg"] = idx["epsg"].fillna(wepsg).astype(int)
+
+    # working-CRS footprint of every tile
+    wb = []
+    for r in idx.itertuples():
+        tr = rio.Transformer(r.epsg, wepsg, (r.xmin, r.ymin, r.xmax, r.ymax))
+        wb.append(tr.bounds_dst((r.xmin, r.ymin, r.xmax, r.ymax), pad=0))
+    idx[["wxmin", "wymin", "wxmax", "wymax"]] = np.array(wb)
+
+    # AOI
+    if st["synthetic"] or not L.get("aoi"):
+        idx["in_aoi"] = True
+        log.info("No AOI filter (synthetic run or lidar.aoi empty)")
+    else:
+        aoi = rio.read_aoi(L["aoi"], wepsg, buffer_m=float(L.get("aoi_buffer_m", 0)))
+        idx["in_aoi"] = [aoi.Intersects(rio.box(r.wxmin, r.wymin, r.wxmax, r.wymax)) for r in idx.itertuples()]
+        log.info(f"AOI {L['aoi']} buffered {L.get('aoi_buffer_m', 0)} m: {int(idx['in_aoi'].sum()):,} of {len(idx):,} tiles intersect")
+    sel = idx[idx["in_aoi"]].copy()
+    if sel.empty:
+        raise SystemExit("No tiles intersect the AOI; check lidar.aoi and the tile CRS")
+
+    # classification sample
+    n_s = min(int(L["classification_sample_tiles"]), len(sel))
+    samp = sel.sample(n_s, random_state=1)
+    cls = pd.DataFrame([lidar.sample_classification(Path(p), ground_class=L["ground_class"]) for p in samp["path"]])
+    sel = sel.merge(cls, on="tile", how="left")
+    log.info(f"Classification sample ({n_s} tiles): ground median {cls['pct_ground'].median():.1f}% "
+             f"(min {cls['pct_ground'].min():.1f}), unclassified median {cls['pct_unclassified'].median():.1f}%, "
+             f"first returns {cls['pct_first'].median():.1f}%")
+    if cls["pct_ground"].min() < 1:
+        log.warning("Some sampled tiles have no ground class. Do not run the tiles stage until that is understood.")
+
+    # 30 m grid snapped to lidar.grid_origin, covering the selected tiles in the working CRS
+    ox, oy = L["grid_origin"]
+    x0 = ox + np.floor((sel["wxmin"].min() - ox) / g) * g
+    y1 = oy + np.ceil((sel["wymax"].max() - oy) / g) * g
+    ncol = int(np.ceil((sel["wxmax"].max() - x0) / g)); nrow = int(np.ceil((y1 - sel["wymin"].min()) / g))
+    grid = (float(x0), float(y1), float(g), nrow, ncol)
+    if (out / "grid.json").exists() and load_grid(st) != grid and any(Path(st["partials"]).glob("*.npz")):
+        raise SystemExit(f"The 30 m grid changed (was {load_grid(st)}, now {grid}) but tiles are already processed on the old one. "
+                         f"Restore the old AOI and grid_origin, or delete {st['partials']} to start over.")
+    save_grid(st, grid)
+
+    idx.to_csv(out / "las_tile_index.csv", index=False)
+    sel.to_csv(out / "selected_tiles.csv", index=False)
+    _write_tile_gpkg(sel, out / "selected_tiles.gpkg", wepsg)
+
+    gb, pts = sel["gb"].sum(), sel["points"].sum()
+    hist_gb = nrow * ncol * lidar.N_BINS * 4 / 1e9
+    hours = gb * 1e3 / 60 / 3600
+    lines = [
+        f"Preflight {datetime.now():%Y-%m-%d %H:%M}  ({'synthetic' if st['synthetic'] else las_dir})",
+        f"Selected tiles: {len(sel):,} of {len(idx):,}; {gb:,.1f} GB; {pts / 1e9:,.2f} billion points",
+        f"Density: median {sel['pts_per_m2'].median():.1f} pts/m2 (p10 {sel['pts_per_m2'].quantile(.1):.1f}, p90 {sel['pts_per_m2'].quantile(.9):.1f})",
+        f"Largest tile: {sel['points'].max() / 1e6:,.0f} M points (in-memory limit {L['in_memory_max_points'] / 1e6:,.0f} M)",
+        f"Elevation range in headers: {sel['zmin'].min():,.0f} to {sel['zmax'].max():,.0f} (Basin terrain is about 1,900 to 3,320 m; values near 6,200 to 10,900 mean feet)",
+        "Tile CRS (selected): " + ", ".join(f"EPSG {k}: {v:,}" for k, v in sel["epsg"].value_counts().items()) + f"; working CRS EPSG {wepsg}",
+        f"Ground share (sample of {n_s}): median {cls['pct_ground'].median():.1f}%, min {cls['pct_ground'].min():.1f}%",
+        f"30 m grid: {ncol} x {nrow} from origin {L['grid_origin']}; merge needs about {hist_gb:.1f} GB RAM",
+        f"Read time at 60 MB/s: about {hours:.1f} h per pass",
+        "Before `tiles`: confirm lidar.grid_origin (Shengli's raster origin). Changing it later means rerunning every tile.",
+    ]
+    (out / "preflight_summary.txt").write_text("\n".join(lines) + "\n")
+    for s in lines:
+        log.info(s)
+
+
+def _write_tile_gpkg(df, path, epsg):
+    from osgeo import ogr
+    if path.exists():
+        path.unlink()
+    ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(path))
+    lyr = ds.CreateLayer("tiles", rio.srs(epsg), ogr.wkbPolygon)
+    cols = [("tile", ogr.OFTString), ("points", ogr.OFTInteger64), ("gb", ogr.OFTReal), ("pts_per_m2", ogr.OFTReal),
+            ("epsg", ogr.OFTInteger), ("pct_ground", ogr.OFTReal)]
+    for c, t in cols:
+        lyr.CreateField(ogr.FieldDefn(c, t))
+    for r in df.itertuples():
+        f = ogr.Feature(lyr.GetLayerDefn())
+        for c, _ in cols:
+            v = getattr(r, c, None)
+            if v is not None and not (isinstance(v, float) and np.isnan(v)):
+                f.SetField(c, v.item() if hasattr(v, "item") else v)
+        f.SetGeometry(rio.box(r.wxmin, r.wymin, r.wxmax, r.wymax))
+        lyr.CreateFeature(f)
+    ds = None
+
+
+def stage_tiles(cfg, st, log, args):
+    from multiprocessing import get_context
+    L = cfg["lidar"]; grid = load_grid(st)
+    sel = pd.read_csv(st["out"] / "selected_tiles.csv")
+    if args.tiles:
+        want = {Path(t).stem for t in args.tiles.split(",")}
+        sel = sel[sel["tile"].map(lambda t: Path(t).stem in want)]
+    if args.limit:
+        sel = sel.sample(min(args.limit, len(sel)), random_state=1)     # same tiles every time, spread over the Basin
+    norm = st["normalized"]
+    if norm:
+        Path(norm).mkdir(parents=True, exist_ok=True)
+    if st["scratch"]:
+        Path(st["scratch"]).mkdir(parents=True, exist_ok=True)
+    jobs = [{"path": r.path, "grid": grid, "cfg_lidar": L, "wcrs": cfg["crs"]["working"], "src_epsg": int(r.epsg),
+             "chm_dir": str(st["chm_tiles_dir"]), "dtm_dir": str(st["dtm_tiles_dir"]), "dsm_dir": str(st["dsm_tiles_dir"]),
+             "partial_dir": str(st["partials"]), "scratch": st["scratch"], "in_memory_max_points": SYNTHETIC_IN_MEMORY_MAX if st["synthetic"] else L["in_memory_max_points"],
+             "normalized_dir": str(norm) if norm else None} for r in sel.itertuples()]
+    workers = args.workers or (2 if st["synthetic"] else int(L["workers"]))
+    done_before = sum((Path(st["partials"]) / (Path(j["path"]).stem + ".npz")).exists() for j in jobs)
+    total_gb = sel["gb"].sum()
+    log.info(f"{len(jobs):,} tiles queued ({total_gb:,.1f} GB), {done_before:,} already done, {workers} workers, "
+             f"normalized LAZ {'to ' + str(norm) if norm else 'off'}")
+
+    if norm:
+        todo = [r.gb for r in sel.itertuples() if not (Path(norm) / (Path(r.path).stem + "_hag.laz")).exists()]
+        need = 1.3 * sum(todo); free = _free_gb(norm)
+        log.info(f"Normalized LAZ needs up to {need:,.0f} GB; {free:,.0f} GB free")
+        if need > free:
+            raise SystemExit("Not enough room for the normalized LAZ. Set lidar.normalized_dir to null to skip it, or to another drive.")
+
+    results, t0, gb_done = [], time.time(), 0.0
+    with get_context("spawn").Pool(workers) as pool:
+        for i, r in enumerate(pool.imap_unordered(lidar.process_tile, jobs), 1):
+            results.append(r)
+            if r["status"] == "ok":
+                gb_done += r.get("gb", 0)
+                log.info(f"[{i}/{len(jobs)}] {r['tile']}: {r['points'] / 1e6:,.1f} M pts, EPSG {r['tile_epsg']} "
+                         f"(fit {r['transform_fit_mm']} mm), copy {r['copy_seconds']} s, total {r['seconds']} s")
+            elif "skipped" not in r["status"]:
+                log.warning(f"[{i}/{len(jobs)}] {r['tile']}: {r['status']}")
+            if gb_done and (i in (3, 10, 25, 50) or i % 100 == 0):
+                rate = gb_done / max(time.time() - t0, 1)
+                log.info(f"Throughput {rate * 3600:,.1f} GB/h; about {(total_gb - gb_done) / rate / 3600:,.1f} h left")
+    res = pd.DataFrame(results)
+    res.to_csv(st["out"] / f"tile_log_{datetime.now():%Y%m%d_%H%M}.csv", index=False)
+    ok = (res["status"] == "ok").sum(); sk = res["status"].str.contains("skipped").sum()
+    log.info(f"Tiles done: {ok} ok, {sk} skipped, {len(res) - ok - sk} other, {(time.time() - t0) / 3600:,.2f} h")
+    err = res[res["status"].str.startswith("error")]
+    if len(err):
+        log.warning(f"{len(err)} tiles errored; rerun the same command to retry them: {err['tile'].head(10).tolist()}")
+        if len(err) == len(res):
+            raise SystemExit("Every tile errored; see the messages above")
+
+
+def stage_merge(cfg, st, log, args):
+    L = cfg["lidar"]; grid = load_grid(st); wepsg = rio.epsg_of(cfg["crs"]["working"])
+    parts = sorted(Path(st["partials"]).glob("*.npz"))
+    if not parts:
+        raise SystemExit("No partials: run the tiles stage first")
+    log.info(f"Merging {len(parts):,} partials onto {grid[4]} x {grid[3]} cells")
+    m = lidar.merge_partials(parts, grid, percentile=L["height_percentile"])
+    d = st["out"] / "metrics_30m"
+    for key, fname in METRIC_NAMES.items():
+        arr = np.where(np.isfinite(m[key]), m[key], L["nodata"])
+        rio.write_tif(d / fname, arr, grid[0], grid[1], grid[2], wepsg, L["nodata"])
+        v = m[key][np.isfinite(m[key])]
+        if v.size:
+            log.info(f"{fname}: n={v.size:,} median {np.median(v):.2f} p90 {np.percentile(v, 90):.2f} max {v.max():.2f}")
+
+
+def stage_terrain(cfg, st, log, args):
+    from src import terrain
+    T = cfg["terrain"]; L = cfg["lidar"]; wepsg = rio.epsg_of(cfg["crs"]["working"]); grid = load_grid(st)
+    res = float(T["res_m"]); nod = L["nodata"]
+    tiles = sorted(Path(st["dtm_tiles_dir"]).glob("*.tif"))
+    if not tiles:
+        raise SystemExit("No DTM tiles: run the tiles stage first")
+    d = st["out"] / f"terrain_{int(res)}m"
+    vrt = rio.build_vrt(st["out"] / "dtm_2022_1m_local.vrt", tiles)
+    x0, y1, g, nrow, ncol = grid                     # same extent and origin as the 30 m grid, so the two stack
+    bounds = (x0, y1 - nrow * g, x0 + ncol * g, y1)
+    dem_path = rio.warp(vrt, d / f"lidar2022_elev_{int(res)}m_mean.tif", wepsg, res, bounds, "average", nod)
+    dem, (tx0, ty1, _), _, _ = rio.read_tif(dem_path)
+    dem[dem == nod] = np.nan
+    log.info(f"DTM averaged to {res:g} m: {dem.shape[1]} x {dem.shape[0]}, {np.isfinite(dem).mean():.1%} of cells with data")
+
+    water = None
+    if T.get("water") and not st["synthetic"]:
+        geoms = []
+        for w in T["water"]:
+            gg = rio.fetch_geoms(w["source"], wepsg, w.get("where", "1=1"))
+            log.info(f"water: {len(gg):,} features from {w['source']}")
+            geoms += gg
+        water = rio.rasterize(geoms, dem.shape, tx0, ty1, res, wepsg)
+    prods = terrain.terrain_products(dem, res, tx0, ty1, wepsg, water=water, tpi_radii_m=T.get("tpi_radii_m", (150, 500)))
+    for k, a in prods.items():
+        if k == "elev_m":
+            continue                                  # already written as the averaged DTM
+        rio.write_tif(d / f"lidar2022_{k}_{int(res)}m.tif", np.where(np.isfinite(a), a, nod), tx0, ty1, res, wepsg, nod)
+        v = a[np.isfinite(a)]
+        log.info(f"{k}: median {np.median(v):.3f}, range {v.min():.3f} to {v.max():.3f}")
+
+
+def stage_publish(cfg, st, log, args):
+    pub = Path(st["publish"]); out = st["out"]
+    try:
+        pub.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise SystemExit(f"Cannot create {pub}: {e}. Is F: mapped for this user on this machine?")
+    n_new = 0
+
+    def copy(src: Path, dst: Path):
+        nonlocal n_new
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime or dst.stat().st_size != src.stat().st_size:
+            shutil.copy2(src, dst); n_new += 1
+
+    for sub in ["metrics_30m"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
+        for f in (out / sub).glob("*.tif"):
+            copy(f, pub / sub / f.name)
+    for name, key, vrt_name in TILE_SETS:
+        src_dir = Path(st[key]); dst_dir = pub / f"{name}_1m_tiles"
+        tifs = list(src_dir.glob("*.tif"))
+        for f in tifs:
+            copy(f, dst_dir / f.name)
+        if tifs:
+            rio.build_vrt(dst_dir / vrt_name, dst_dir.glob("*.tif"))
+    meta = pub / "run_records"
+    for f in ["preflight_summary.txt", "drive_inventory.csv", "las_tile_index.csv", "selected_tiles.csv", "selected_tiles.gpkg", "grid.json"]:
+        if (out / f).exists():
+            copy(out / f, meta / f)
+    for f in out.glob("tile_log_*.csv"):
+        copy(f, meta / f.name)
+    for f in Path("logs").glob("lidar_server_*.log"):
+        copy(f, meta / "logs" / f.name)
+    shutil.copy2("config.yaml", meta / f"config_{datetime.now():%Y%m%d_%H%M}.yaml")
+    log.info(f"Published to {pub}: {n_new} new or changed files, VRTs rebuilt")
+
+
+STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain, "publish": stage_publish}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("stage", choices=list(STAGES) + ["all"])
+    ap.add_argument("--synthetic", action="store_true")
+    ap.add_argument("--workers", type=int)
+    ap.add_argument("--limit", type=int)
+    ap.add_argument("--tiles")
+    args = ap.parse_args(argv)
+    cfg, st = setup(args.synthetic)
+    log = get_logger("lidar_server")
+    log.info(f"stage={args.stage} synthetic={args.synthetic} python={sys.executable}")
+    stages = list(STAGES) if args.stage == "all" else [args.stage]
+    for s in stages:
+        t0 = time.time()
+        log.info(f"---- {s} ----")
+        try:
+            STAGES[s](cfg, st, log, args)
+        except SystemExit:
+            raise
+        except Exception:
+            log.exception(f"{s} failed; fix and rerun the same command (finished tiles are kept)")
+            raise
+        log.info(f"---- {s} done in {(time.time() - t0) / 60:,.1f} min ----")
+
+
+if __name__ == "__main__":
+    main()

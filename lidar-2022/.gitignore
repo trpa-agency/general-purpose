@@ -45,3 +45,6 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# laspy and lazrs, installed per machine (docs/SERVER_RUN.md)
+.pkgs/

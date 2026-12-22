@@ -1,0 +1,112 @@
+"""Tests for the server run: GDAL helpers, terrain math, and (when laspy is installed) the full synthetic chain."""
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from osgeo import osr  # noqa: E402
+from src import rio, terrain  # noqa: E402
+
+
+def test_transformer_matches_osr_zone11_to_zone10():
+    bounds = (240000.0, 4320000.0, 241000.0, 4321000.0)
+    tr = rio.Transformer(26911, 26910, bounds)
+    assert not tr.identity and tr.fit_err_m < 0.001
+    rng = np.random.default_rng(0)
+    x = rng.uniform(bounds[0], bounds[2], 2000); y = rng.uniform(bounds[1], bounds[3], 2000)
+    fx, fy = tr.forward(x, y)
+    ct = osr.CoordinateTransformation(rio.srs(26911), rio.srs(26910))
+    ex = np.array(ct.TransformPoints(np.column_stack([x, y]).tolist()))
+    assert np.abs(fx - ex[:, 0]).max() < 0.001 and np.abs(fy - ex[:, 1]).max() < 0.001
+    bx, by = tr.inverse(fx, fy)
+    assert np.abs(bx - x).max() < 0.002 and np.abs(by - y).max() < 0.002
+    b = tr.bounds_dst(bounds)
+    assert b[0] <= ex[:, 0].min() and b[2] >= ex[:, 0].max() and b[1] <= ex[:, 1].min() and b[3] >= ex[:, 1].max()
+
+
+def test_tile_epsg_reads_3dep_compound_wkt():
+    s = osr.SpatialReference(); s.SetFromUserInput("EPSG:6340+5703")
+
+    class V: string = s.ExportToWkt()
+    class H: vlrs = [V()]; evlrs = None
+    assert rio.tile_epsg(H()) == 6340
+    assert rio.Transformer(6340, 26910, (240000.0, 4320000.0, 241000.0, 4321000.0)).fit_err_m < 0.001
+
+
+def test_transformer_identity():
+    tr = rio.Transformer(26910, 26910, (0, 0, 1, 1))
+    x, y = tr.forward(np.array([1.5]), np.array([2.5]))
+    assert x[0] == 1.5 and y[0] == 2.5
+
+
+def test_tif_roundtrip_and_rasterize(tmp_path):
+    a = np.arange(12, dtype=float).reshape(3, 4)
+    rio.write_tif(tmp_path / "a.tif", a, 760000, 4300000, 10, 26910, -9999)
+    b, (x0, y1, res), epsg, nod = rio.read_tif(tmp_path / "a.tif")
+    assert np.array_equal(a, b) and (x0, y1, res) == (760000, 4300000, 10) and epsg == 26910 and nod == -9999
+    m = rio.rasterize([rio.box(760010, 4299980, 760030, 4300000)], (3, 4), 760000, 4300000, 10, 26910, all_touched=False)
+    assert m.sum() == 4 and m[0, 1] and m[1, 2] and not m[2, 0]
+
+
+def _plane(nr, nc, res, dzdx, dzdy):
+    yy, xx = np.mgrid[0:nr, 0:nc]
+    return 2000 + dzdx * xx * res - dzdy * yy * res            # rows run north to south
+
+
+def test_aspect_slope_conventions():
+    res = 10.0
+    s, a, flat = terrain.horn_slope_aspect(_plane(20, 20, res, 0.0, 0.5), res)   # rises to the north: faces south
+    assert np.allclose(s[5:-5, 5:-5], np.degrees(np.arctan(0.5)), atol=1e-6)
+    assert np.allclose(a[5:-5, 5:-5], 180.0, atol=1e-6)
+    _, a, _ = terrain.horn_slope_aspect(_plane(20, 20, res, 0.3, 0.0), res)       # rises to the east: faces west
+    assert np.allclose(a[5:-5, 5:-5], 270.0, atol=1e-6)
+    _, _, flat = terrain.horn_slope_aspect(np.full((5, 5), 2000.0), res)
+    assert flat.all()
+
+
+def test_hli_southwest_warmer_than_northeast():
+    sw = terrain.heat_load_index(np.array(30.0), np.array(225.0), 39.0)
+    ne = terrain.heat_load_index(np.array(30.0), np.array(45.0), 39.0)
+    flat = terrain.heat_load_index(np.array(0.0), np.array(-1.0), 39.0)
+    assert sw > flat > ne and 0 < ne < 1.5 and 0 < sw < 1.5
+
+
+def test_terrain_products_plane(tmp_path):
+    res = 10.0
+    dem = _plane(80, 80, res, 0.0, 0.5)
+    water = np.zeros_like(dem, dtype=bool); water[:, 0] = True
+    p = terrain.terrain_products(dem, res, 760000, 4300000, 26910, water=water, tpi_radii_m=(50,))
+    core = (slice(10, -10), slice(10, -10))
+    assert np.allclose(p["northness"][core], -1, atol=1e-5) and np.allclose(p["eastness"][core], 0, atol=1e-5)
+    assert np.abs(p["tpi_50m"][core]).max() < 1e-3                              # a plane has no relief
+    assert p["dist_water_m"][0, 5] == pytest.approx(50.0)
+    assert set(p) >= {"elev_m", "slope_deg", "aspect_deg", "northness", "eastness", "hli", "tpi_50m", "dist_water_m"}
+
+
+@pytest.mark.skipif(importlib.util.find_spec("laspy") is None, reason="laspy not installed")
+def test_full_synthetic_chain():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import lidar_server
+    lidar_server.main(["all", "--synthetic"])
+    out = ROOT / "outputs" / "_synthetic"
+    pub = out / "publish"
+    assert (out / "preflight_summary.txt").read_text().count("EPSG 26911") >= 1
+    dtm_tiles = sorted((pub / "dtm_1m_tiles").glob("*_dtm1m.tif"))
+    assert len(dtm_tiles) == 4 and (pub / "dtm_1m_tiles" / "dtm_2022_1m.vrt").exists()
+    a, (x0, y1, res), epsg, nod = rio.read_tif(dtm_tiles[0])
+    assert epsg == 26910 and res == 1 and x0 > 700000                          # reprojected from zone 11 to zone 10
+    v = a[a != nod]
+    assert v.size > 0.9 * a.size * 0.9 and 2350 < np.median(v) < 2500          # synthetic ground is about 2400 m
+    chm, *_ = rio.read_tif(sorted((pub / "chm_1m_tiles").glob("*.tif"))[0])
+    assert 5 < np.percentile(chm[chm != nod], 90) < 40
+    dsm, *_ = rio.read_tif(sorted((pub / "dsm_1m_tiles").glob("*.tif"))[0])
+    assert np.median(dsm[dsm != nod]) > np.median(v)
+    for f in lidar_server.METRIC_NAMES.values():
+        assert (pub / "metrics_30m" / f).exists()
+    for k in ("slope_deg", "northness", "eastness", "hli", "tpi_150m"):
+        assert (pub / "terrain_10m" / f"lidar2022_{k}_10m.tif").exists()
