@@ -167,12 +167,13 @@ class Transformer:
         return (np.floor(X.min() - pad), np.floor(Y.min() - pad), np.ceil(X.max() + pad), np.ceil(Y.max() + pad))
 
 
-def write_tif(path, arr, x0, y1, res, epsg, nodata):
+def write_tif(path, arr, x0, y1, res, epsg, nodata, integer=False):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    arr = np.asarray(arr, dtype="float32")
+    arr = np.asarray(arr, dtype="int16" if integer else "float32")
+    opts = [o if not integer else o.replace("PREDICTOR=3", "PREDICTOR=2") for o in GTIFF_OPTS]
     tmp = path.with_name(path.stem + ".tmp.tif")
-    ds = gdal.GetDriverByName("GTiff").Create(str(tmp), arr.shape[1], arr.shape[0], 1, gdal.GDT_Float32, options=GTIFF_OPTS)
+    ds = gdal.GetDriverByName("GTiff").Create(str(tmp), arr.shape[1], arr.shape[0], 1, gdal.GDT_Int16 if integer else gdal.GDT_Float32, options=opts)
     ds.SetGeoTransform((float(x0), float(res), 0.0, float(y1), 0.0, -float(res)))
     ds.SetProjection(srs(epsg).ExportToWkt())
     b = ds.GetRasterBand(1)

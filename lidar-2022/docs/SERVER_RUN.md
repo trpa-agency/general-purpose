@@ -62,6 +62,7 @@ Open the matching files in `data\processed\dtm_1m_tiles`, `chm_1m_tiles`, and `d
 & $py scripts\lidar_server.py tiles
 & $py scripts\lidar_server.py merge
 & $py scripts\lidar_server.py terrain
+& $py scripts\lidar_server.py fuels
 & $py scripts\lidar_server.py publish
 ```
 
@@ -72,9 +73,19 @@ Stop `tiles` with Ctrl+C at any time and rerun the same command; finished tiles 
 - `dtm_1m_tiles`, `dsm_1m_tiles`, `chm_1m_tiles`: 1 m tiles, each with a VRT to add to Pro. The DTM is NoData more than 10 m from a ground point, which leaves open water empty.
 - `metrics_30m`: cover above 2 m and 5 m, p95 height, mid-canopy fraction, return and ground density, solid fraction.
 - `terrain_10m`: elevation, slope, aspect, northness, eastness, heat load index, topographic position at 150 m and 500 m, and distance to water.
+- `fuels_30m`: canopy bulk density, canopy base height, canopy fuel load, cover, and height, in physical units on the 30 m grid.
+- `fuels_landfire_grid`: the package for the PROTECT fire modelers. Cover, height, base height, and bulk density in LANDFIRE integer units (percent, m x 10, m x 10, kg/m3 x 100), with elevation, slope, and aspect, all on LANDFIRE's own 30 m grid (EPSG 5070). Also `landfire_comparison.csv` and one difference raster per layer against LF2023 and LF2025.
 - `run_records`: preflight summary, tile index, tile logs, and the config used.
 
 All rasters are EPSG 26910 with heights in the delivery's vertical datum (expected NAVD88 GEOID18, metres; confirm for the metadata).
+
+## Reading the fuel layers
+
+- Bulk density and base height are modeled from the return profile, not measured, and are not calibrated to Tahoe plots. The method is Martin-Ducup et al. (LidarForFuel); equations and sources are in `src/fuels.py`, settings in the `fuels` block of `config.yaml`. In the published test, agreement with field data was moderate in simple stands and low in complex ones.
+- Base height is searched from 2 m up so shrubs are not read as canopy. It can never be below 2 m, while LANDFIRE's median over the Basin is about 1.1 m, so expect LiDAR to read higher. `cbh_min_height_m` changes this.
+- The LiDAR is summer 2022. LANDFIRE has no LF2022 image service, so later disturbance shows up as a difference. LANDFIRE cover and height are class midpoints.
+- Roofs the vendor did not classify as buildings can read as canopy. Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
+- Changing a `fuels` setting only needs `fuels` and `publish` again, not the tiles. Tiles processed before this stage existed are redone the next time `tiles` runs.
 
 Not in this script yet: tree tops and crowns. `00b_taos` and `src/c2t` do that from the CHM tiles, and need rasterio, geopandas, and scikit-image.
 

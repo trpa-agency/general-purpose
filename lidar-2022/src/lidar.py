@@ -29,6 +29,7 @@ from scipy import ndimage
 HIST_BIN_M = 0.5
 HIST_MAX_M = 80.0
 N_BINS = int(HIST_MAX_M / HIST_BIN_M)
+N_LOW = int(2 / HIST_BIN_M)            # bins at or below 2 m, kept apart from hist so p95 stays a canopy percentile
 NOISE_CLASSES = (7, 18)
 NONVEG_CLASSES = (6, 9, 17)          # building, water, bridge deck: dropped from canopy metrics when the vendor classified them
 
@@ -138,11 +139,32 @@ def _fill_holes(a, min_neighbours=5):
     return out
 
 
-def _accumulate(acc, hist, x, y, hag, first, cls, nret, grid, band, ground_class, use_first):
+def scan_cos(pts, n):
+    """Cosine of the scan angle per point. LAS 1.4 formats store 0.006 degree steps, older formats whole degrees."""
+    for name, step in (("scan_angle", 0.006), ("scan_angle_rank", 1.0)):
+        try:
+            a = np.asarray(getattr(pts, name), dtype="float32")
+        except AttributeError:
+            continue
+        return np.cos(np.radians(a * step))
+    return np.ones(n, dtype="float32")
+
+
+def partial_current(p) -> bool:
+    """True when a tile's partial exists and carries the counts the fuels stage needs."""
+    if not Path(p).exists():
+        return False
+    with np.load(p) as d:
+        return "n_low" in d.files
+
+
+def _accumulate(acc, hist, low, x, y, hag, first, cls, nret, cosang, grid, band, ground_class, use_first):
     x0, y1, g, nrow, ncol = grid
     ci = np.floor((x - x0) / g).astype(int); ri = np.floor((y1 - y) / g).astype(int)
     ok = (ri >= 0) & (ri < nrow) & (ci >= 0) & (ci < ncol)
     ri, ci, h, fr, cl, nr = ri[ok], ci[ok], hag[ok], first[ok], cls[ok], nret[ok]
+    np.add.at(acc["cos_sum"], (ri, ci), cosang[ok])
+    m = h <= 2; np.add.at(low, (ri[m], ci[m], np.minimum((h[m] / HIST_BIN_M).astype(int), N_LOW - 1)), 1)
     # penetrability: above 2 m, a single-return pulse means a solid surface (roof, rock); canopy yields several returns
     m = fr & (h > 2); np.add.at(acc["n_gt2_first"], (ri[m], ci[m]), 1)
     m = m & (nr == 1); np.add.at(acc["n_gt2_single"], (ri[m], ci[m]), 1)
@@ -227,7 +249,7 @@ def _process_tile(args: dict) -> dict:
     dtm_out = dtm_dir / (src.stem + "_dtm1m.tif") if dtm_dir else None
     dsm_dir = Path(args["dsm_dir"]) if args.get("dsm_dir") else None
     dsm_out = dsm_dir / (src.stem + "_dsm1m.tif") if dsm_dir else None
-    if partial.exists() and chm_out.exists() and all(p is None or p.exists() for p in (dtm_out, dsm_out)):
+    if partial_current(partial) and chm_out.exists() and all(p is None or p.exists() for p in (dtm_out, dsm_out)):
         return {"tile": src.name, "status": "skipped (done)", "seconds": 0}
 
     # stage locally: one network read instead of two decompression passes over the wire
@@ -258,14 +280,15 @@ def _process_tile(args: dict) -> dict:
     if sub_rows <= 0 or sub_cols <= 0:
         return {"tile": src.name, "status": "outside grid", "seconds": time.time() - t0}
     sub_grid = (x0 + c_off * g, y1 - r_off * g, g, sub_rows, sub_cols)
-    keys = ["n_first", "n_first_gt2", "n_first_gt5", "n_all", "n_all_gt05", "n_mid", "n_ground", "n_gt2_first", "n_gt2_single"]
+    keys = ["n_first", "n_first_gt2", "n_first_gt5", "n_all", "n_all_gt05", "n_mid", "n_ground", "n_gt2_first", "n_gt2_single", "cos_sum"]
     acc = {k: np.zeros((sub_rows, sub_cols), dtype=np.float64) for k in keys}
     hist = np.zeros((sub_rows, sub_cols, N_BINS), dtype=np.uint32)
+    low = np.zeros((sub_rows, sub_cols, N_LOW), dtype=np.uint32)
     cw = int(bounds[2] - bounds[0]); ch = int(bounds[3] - bounds[1])
     chm = np.full((ch, cw), -1.0, dtype="float32")
     dsm = np.full((ch, cw), -np.inf, dtype="float64")
 
-    def handle_points(x, y, z, rn, cls, nret, dtm):
+    def handle_points(x, y, z, rn, cls, nret, cosang, dtm):
         dr = np.clip(((bounds[3] - y) / res).astype(int), 0, dtm.shape[0] - 1)
         dc = np.clip(((x - bounds[0]) / res).astype(int), 0, dtm.shape[1] - 1)
         hag = z - dtm[dr, dc]
@@ -276,10 +299,11 @@ def _process_tile(args: dict) -> dict:
         np.maximum.at(dsm, (cr, cc), z[f])
         keep = valid & ~np.isin(cls, NONVEG_CLASSES)
         x, y, hag, rn, cls, nret = x[keep], y[keep], np.clip(hag[keep], 0, None), rn[keep], cls[keep], nret[keep]
+        cosang = cosang[keep]
         first = rn == 1
         cr = np.clip((bounds[3] - y[first]).astype(int), 0, ch - 1); cc = np.clip((x[first] - bounds[0]).astype(int), 0, cw - 1)
         np.maximum.at(chm, (cr, cc), hag[first].astype("float32"))
-        _accumulate(acc, hist, x, y, hag, first, cls, nret, sub_grid, band, gc, use_first)
+        _accumulate(acc, hist, low, x, y, hag, first, cls, nret, cosang, sub_grid, band, gc, use_first)
 
     n_ground = 0
     max_fill = L.get("dtm_max_fill_m", 10)
@@ -287,16 +311,17 @@ def _process_tile(args: dict) -> dict:
         las = laspy.read(local)                       # single decompression
         x, y = tr.forward(np.asarray(las.x), np.asarray(las.y)); z = np.asarray(las.z)
         cls = np.asarray(las.classification); rn = np.asarray(las.return_number); nret = np.asarray(las.number_of_returns)
+        cosang = scan_cos(las, len(x))
         gm = cls == gc; n_ground = int(gm.sum())
         if n_ground < L["min_ground_points_per_tile"]:
             return {"tile": src.name, "status": f"no ground ({n_ground})", "seconds": time.time() - t0}
         dtm, far = _build_dtm(x[gm], y[gm], z[gm], bounds, res, max_fill)
         for s in range(0, len(x), 5_000_000):
             e = s + 5_000_000
-            handle_points(x[s:e], y[s:e], z[s:e], rn[s:e], cls[s:e], nret[s:e], dtm)
+            handle_points(x[s:e], y[s:e], z[s:e], rn[s:e], cls[s:e], nret[s:e], cosang[s:e], dtm)
         if args.get("normalized_dir"):
             _write_normalized_inmemory(las, x, y, z, dtm, bounds, res, src, args, L)
-        del las, x, y, z, cls, rn, nret
+        del las, x, y, z, cls, rn, nret, cosang
     else:                                              # chunked two-pass for very large tiles
         gx, gy, gz = [], [], []
         with laspy.open(local) as f:
@@ -319,7 +344,7 @@ def _process_tile(args: dict) -> dict:
             for pts in f.chunk_iterator(5_000_000):
                 px, py = tr.forward(np.asarray(pts.x), np.asarray(pts.y))
                 handle_points(px, py, np.asarray(pts.z),
-                              np.asarray(pts.return_number), np.asarray(pts.classification), np.asarray(pts.number_of_returns), dtm)
+                              np.asarray(pts.return_number), np.asarray(pts.classification), np.asarray(pts.number_of_returns), scan_cos(pts, len(px)), dtm)
                 if writer is not None:                 # chunked path: z becomes height above ground; x, y stay native
                     dr = np.clip(((bounds[3] - py) / res).astype(int), 0, dtm.shape[0] - 1)
                     dc = np.clip(((px - bounds[0]) / res).astype(int), 0, dtm.shape[1] - 1)
@@ -349,7 +374,7 @@ def _process_tile(args: dict) -> dict:
     chm = np.where(nod & (med > 2), med, chm); chm[chm < 0] = nodata
     chm[~foot] = nodata
     rio.write_tif(chm_out, chm, bounds[0], bounds[3], 1, wepsg, nodata)
-    np.savez_compressed(partial, r_off=r_off, c_off=c_off, hist=hist, **acc)
+    np.savez_compressed(partial, r_off=r_off, c_off=c_off, hist=hist, n_low=low, **acc)
 
     return {"tile": src.name, "status": "ok", "points": n_pts, "ground": n_ground, "gb": src.stat().st_size / 1e9,
             "tile_epsg": tile_epsg, "transform_fit_mm": round(tr.fit_err_m * 1000, 3),

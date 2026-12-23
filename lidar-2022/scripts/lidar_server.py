@@ -9,8 +9,9 @@ Run from the lidar-2022 folder of the server's clone, with the Python that has l
     python scripts\\lidar_server.py tiles                every AOI tile; resumable, finished tiles are skipped
     python scripts\\lidar_server.py merge                30 m metric rasters from the tile partials
     python scripts\\lidar_server.py terrain              DTM-derived predictors at terrain.res_m
+    python scripts\\lidar_server.py fuels                canopy fuels for fire modeling, and a comparison to LANDFIRE
     python scripts\\lidar_server.py publish              copy products, VRTs, logs, and a config snapshot to server.out_root
-    python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, publish
+    python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, fuels, publish
 
     --synthetic     fake tiles in UTM 11N under data/, nothing read from or written to the share or F:
     --workers N     override lidar.workers for the tiles stage
@@ -120,6 +121,7 @@ def write_synthetic_tiles(las_dir: Path, log, n_side=2, size=500):
             nret = np.where(is_ground, np.where(rng.random(n) < 0.5, 2, 1), np.where(rng.random(n) < 0.75, 3, 1)).astype("uint8")
             las.number_of_returns = nret
             las.return_number = np.where(is_ground, nret, 1).astype("uint8")
+            las.scan_angle = (rng.uniform(-15, 15, n) / 0.006).astype("int16")
             las.write(out)
     log.info(f"Synthetic tiles (EPSG 26911) in {las_dir}")
 
@@ -318,7 +320,7 @@ def stage_tiles(cfg, st, log, args):
              "partial_dir": str(st["partials"]), "scratch": st["scratch"], "in_memory_max_points": SYNTHETIC_IN_MEMORY_MAX if st["synthetic"] else L["in_memory_max_points"],
              "normalized_dir": str(norm) if norm else None} for r in sel.itertuples()]
     workers = args.workers or (2 if st["synthetic"] else int(L["workers"]))
-    done_before = sum((Path(st["partials"]) / (Path(j["path"]).stem + ".npz")).exists() for j in jobs)
+    done_before = sum(lidar.partial_current(Path(st["partials"]) / (Path(j["path"]).stem + ".npz")) for j in jobs)
     total_gb = sel["gb"].sum()
     log.info(f"{len(jobs):,} tiles queued ({total_gb:,.1f} GB), {done_before:,} already done, {workers} workers, "
              f"normalized LAZ {'to ' + str(norm) if norm else 'off'}")
@@ -403,6 +405,87 @@ def stage_terrain(cfg, st, log, args):
         log.info(f"{k}: median {np.median(v):.3f}, range {v.min():.3f} to {v.max():.3f}")
 
 
+def stage_fuels(cfg, st, log, args):
+    """Canopy fuels on the 30 m grid, the same layers plus topography on LANDFIRE's grid, and a comparison to LANDFIRE."""
+    from src import fuels, terrain
+    F = cfg["fuels"]; L = cfg["lidar"]; wepsg = rio.epsg_of(cfg["crs"]["working"]); grid = load_grid(st); nod = L["nodata"]
+    x0, y1, g, nrow, ncol = grid
+    parts = sorted(Path(st["partials"]).glob("*.npz")); m30 = st["out"] / "metrics_30m"
+    dem_path = st["out"] / f"terrain_{int(cfg['terrain']['res_m'])}m" / f"lidar2022_elev_{int(cfg['terrain']['res_m'])}m_mean.tif"
+    need = [m30 / METRIC_NAMES["cover"], m30 / METRIC_NAMES["p95"], dem_path]
+    if not parts or not all(p.exists() for p in need):
+        raise SystemExit("Run the tiles, merge, and terrain stages first")
+
+    def load(p):
+        a = rio.read_tif(p)[0]
+        if a.shape != (nrow, ncol):
+            raise SystemExit(f"{p.name} is on an older grid; rerun merge")
+        return np.where(a == nod, np.nan, a)
+    cover, height = load(need[0]), load(need[1])
+    lay = {k: np.full((nrow, ncol), np.nan) for k in ("cbd", "cbh", "cfl")}
+    n_all = np.zeros((nrow, ncol))
+    for r0, counts, cos in fuels.profile_strips(parts, grid):
+        s = slice(r0, r0 + counts.shape[0])
+        cbd = fuels.bulk_density_profile(counts, cos, lma=F["leaf_mass_per_area_kg_m2"], wood_density=F["wood_density_kg_m3"],
+                                         omega=F["clumping_omega"], G=F["leaf_projection_g"])
+        for k, v in fuels.canopy_fuels(cbd, height[s], F["cbh_threshold_kg_m3"], F["cbh_min_height_m"], F["smooth_window_m"]).items():
+            lay[k][s] = v
+        n_all[s] = counts.sum(axis=2)
+    lay.update(cc=cover, ch=height)
+    seen = np.isfinite(cover) & (n_all >= F["min_returns_per_cell"])
+    forest = seen & (cover >= F["forest_min_cover_pct"])
+    for k in lay:
+        lay[k] = np.where(forest, lay[k], np.where(seen, 0.0, np.nan))
+    d = st["out"] / "fuels_30m"; units = {"cc": "percent", "ch": "m", "cbh": "m", "cbd": "kg/m3", "cfl": "kg/m2"}
+    for k, a in lay.items():
+        rio.write_tif(d / f"lidar2022_{k}_30m.tif", np.where(np.isfinite(a), a, nod), x0, y1, g, wepsg, nod)
+        if forest.any():
+            q = np.percentile(a[forest], [10, 50, 90])
+            log.info(f"{k} ({units[k]}), forest cells: p10 {q[0]:.3f}, median {q[1]:.3f}, p90 {q[2]:.3f}")
+    if forest.any():
+        log.info(f"Forest cells {forest.sum():,} of {seen.sum():,}; canopy base at the {F['cbh_min_height_m']} m search floor in "
+                 f"{100 * (lay['cbh'][forest] <= F['cbh_min_height_m']).mean():.0f}% (ladder fuels reach the ground layer there)")
+
+    # LANDFIRE's grid (EPSG 5070, 30 m) and integer units; nearest neighbour keeps the four layers of a cell together
+    tr = rio.Transformer(wepsg, fuels.LANDFIRE_EPSG, (x0, y1 - nrow * g, x0 + ncol * g, y1))
+    b = fuels.landfire_bounds(tr.bounds_dst((x0, y1 - nrow * g, x0 + ncol * g, y1)))
+    e = st["out"] / "fuels_landfire_grid"; enc = {}
+    for k in ("cc", "ch", "cbh", "cbd"):
+        tmp = rio.warp(d / f"lidar2022_{k}_30m.tif", e / f"_{k}.tif", fuels.LANDFIRE_EPSG, 30, b, "near", nod)
+        a = rio.read_tif(tmp)[0]; tmp.unlink()
+        enc[k] = fuels.encode_landfire(k, np.where(a == nod, np.nan, a))
+        rio.write_tif(e / f"lidar2022_{k}_landfire_units.tif", enc[k], b[0], b[3], 30, fuels.LANDFIRE_EPSG, -9999, integer=True)
+        log.info(f"{k}: {100 * (enc[k] >= fuels.CAP[k]).sum() / max((enc[k] > 0).sum(), 1):.1f}% of forest cells at the LANDFIRE cap")
+    tmp = rio.warp(dem_path, e / "_elev.tif", fuels.LANDFIRE_EPSG, 30, b, "average", nod)
+    dem = rio.read_tif(tmp)[0]; tmp.unlink(); dem[dem == nod] = np.nan
+    slope, aspect, flat = terrain.horn_slope_aspect(dem, 30.0)
+    for k, a in {"elev_m": dem, "slope_deg": slope, "aspect_deg": np.where(flat, -1, aspect)}.items():
+        a = np.where(np.isfinite(a) & np.isfinite(dem), np.round(a), -9999)
+        rio.write_tif(e / f"lidar2022_{k}.tif", a, b[0], b[3], 30, fuels.LANDFIRE_EPSG, -9999, integer=True)
+
+    if st["synthetic"] or not F.get("landfire"):
+        log.info("LANDFIRE comparison skipped (synthetic run or fuels.landfire empty)")
+        return
+    rows = []
+    for ver, urls in F["landfire"].items():
+        for k, url in urls.items():
+            try:
+                lf = fuels.fetch_landfire(url, b)
+            except Exception as err:                  # the layers above are already saved; rerun this stage for the comparison
+                log.warning(f"LANDFIRE {ver} {k} not compared: {err}")
+                continue
+            lid = np.where(enc[k] == -9999, np.nan, enc[k])
+            rows.append({"landfire": ver, **fuels.compare(k, lid, lf, F["big_difference"][k])})
+            both = (lid > 0) & (lf > 0)
+            rio.write_tif(e / f"diff_lidar_minus_{ver}_{k}.tif", np.where(both, (lid - lf) / fuels.SCALE[k], nod), b[0], b[3], 30, fuels.LANDFIRE_EPSG, nod)
+            r = rows[-1]
+            if "bias" in r:
+                log.info(f"{ver} {k}: LiDAR mean {r['lidar_mean']:.2f}, LANDFIRE mean {r['landfire_mean']:.2f}, bias {r['bias']:+.2f}; "
+                         f"{r['pct_big_difference']:.0f}% of shared forest cells differ by {r['big_difference']} or more")
+    if rows:
+        pd.DataFrame(rows).round(3).to_csv(e / "landfire_comparison.csv", index=False)
+
+
 def stage_publish(cfg, st, log, args):
     pub = Path(st["publish"]); out = st["out"]
     try:
@@ -417,8 +500,8 @@ def stage_publish(cfg, st, log, args):
         if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime or dst.stat().st_size != src.stat().st_size:
             shutil.copy2(src, dst); n_new += 1
 
-    for sub in ["metrics_30m"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
-        for f in (out / sub).glob("*.tif"):
+    for sub in ["metrics_30m", "fuels_30m", "fuels_landfire_grid"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
+        for f in list((out / sub).glob("*.tif")) + list((out / sub).glob("*.csv")):
             copy(f, pub / sub / f.name)
     for name, key, vrt_name in TILE_SETS:
         src_dir = Path(st[key]); dst_dir = pub / f"{name}_1m_tiles"
@@ -439,7 +522,8 @@ def stage_publish(cfg, st, log, args):
     log.info(f"Published to {pub}: {n_new} new or changed files, VRTs rebuilt")
 
 
-STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain, "publish": stage_publish}
+STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain,
+          "fuels": stage_fuels, "publish": stage_publish}
 
 
 def main(argv=None):

@@ -90,6 +90,31 @@ terrain:
     - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/29", where: "1=1"}   # NHD Waterbody
     - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/1", where: "1=1"}    # Lake Tahoe
 
+fuels:
+  # scripts/lidar_server.py fuels: canopy fuel layers for the PROTECT fire modelers. Method and equations in src/fuels.py.
+  # Rerun this stage after changing anything here; it takes minutes and does not reread the LAZ.
+  leaf_mass_per_area_kg_m2: 0.225      # dry mass per half-total leaf area. From Berner and Law 2016 Table 2: white fir 0.204, lodgepole 0.241, ponderosa 0.243
+  wood_density_kg_m3: 400              # assumption for fine twigs; 400 to 500 moves bulk density about 5 percent
+  clumping_omega: 0.77                 # LidarForFuel default
+  leaf_projection_g: 0.5               # LidarForFuel default
+  cbh_threshold_kg_m3: 0.012           # LANDFIRE's definition of canopy base height
+  cbh_min_height_m: 2                  # search from here up, so shrubs do not count as canopy
+  smooth_window_m: 3                   # running mean on the bulk density profile (odd number)
+  forest_min_cover_pct: 10             # below this LANDFIRE calls a cell non-forest and codes it 0
+  min_returns_per_cell: 400            # fewer returns than this in a 30 m cell = NoData
+  big_difference: {cc: 30, ch: 10, cbh: 2, cbd: 0.1}   # percent, m, m, kg/m3: reported as the share of cells this far apart
+  landfire:                            # no LF2022 image service exists; empty this block to skip the comparison
+    LF2023:
+      cc: "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2023/LF2023_CC_CONUS/ImageServer"
+      ch: "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2023/LF2023_CH_CONUS/ImageServer"
+      cbh: "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2023/LF2023_CBH_CONUS/ImageServer"
+      cbd: "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2023/LF2023_CBD_CONUS/ImageServer"
+    LF2025:
+      cc: "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2025/LF2025_CC_CONUS/ImageServer"
+      ch: "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2025/LF2025_CH_CONUS/ImageServer"
+      cbh: "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2025/LF2025_CBH_CONUS/ImageServer"
+      cbd: "https://lfps.usgs.gov/arcgis/rest/services/Landfire_LF2025/LF2025_CBD_CONUS/ImageServer"
+
 # Preview only: 00_lidar's sanity cell shows how p95 splits under these breaks. The authoritative
 # values live in ForestHealth/plot-network-design/config.yaml (strata.height_breaks_m); keep them in step.
 strata:

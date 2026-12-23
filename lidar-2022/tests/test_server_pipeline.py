@@ -110,3 +110,9 @@ def test_full_synthetic_chain():
         assert (pub / "metrics_30m" / f).exists()
     for k in ("slope_deg", "northness", "eastness", "hli", "tpi_150m"):
         assert (pub / "terrain_10m" / f"lidar2022_{k}_10m.tif").exists()
+    f30, *_ = rio.read_tif(pub / "fuels_30m" / "lidar2022_cbd_30m.tif"); f30 = f30[f30 > 0]
+    assert f30.size > 500 and 0.01 < np.median(f30) < 1
+    cc, (fx, fy, fr), epsg, nod = rio.read_tif(pub / "fuels_landfire_grid" / "lidar2022_cc_landfire_units.tif")
+    assert epsg == 5070 and fr == 30 and (fx + 2362395) % 30 == 0 and (3267405 - fy) % 30 == 0 and nod == -9999
+    el, *_ = rio.read_tif(pub / "fuels_landfire_grid" / "lidar2022_elev_m.tif")
+    assert el.shape == cc.shape and 2350 < np.median(el[el > 0]) < 2550
