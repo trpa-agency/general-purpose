@@ -204,6 +204,21 @@ def build_vrt(vrt_path, tif_paths):
     return Path(vrt_path)
 
 
+def mosaic_cog(tif_paths, dst, nodata=-9999.0, threads=4):
+    """One compressed, tiled GeoTIFF with overviews (COG layout) from aligned tiles. Cells are copied, not resampled.
+    Returns (columns, rows, min, max, mean); the statistics are read from an overview."""
+    dst = Path(dst); dst.parent.mkdir(parents=True, exist_ok=True)
+    vrt = build_vrt(dst.with_suffix(".tmp.vrt"), tif_paths); tmp = dst.with_name(dst.stem + ".tmp.tif")
+    gdal.Translate(str(tmp), str(vrt), format="COG", noData=nodata,
+                   creationOptions=["COMPRESS=DEFLATE", "PREDICTOR=YES", "BIGTIFF=YES", f"NUM_THREADS={int(threads)}", "RESAMPLING=AVERAGE"])
+    ds = gdal.Open(str(tmp)); size = (ds.RasterXSize, ds.RasterYSize); q = ds.GetRasterBand(1).ComputeStatistics(True)
+    ds = None
+    for aux in (Path(str(tmp) + ".aux.xml"), vrt):
+        aux.unlink(missing_ok=True)
+    tmp.replace(dst)
+    return (*size, *q[:3])
+
+
 def warp(src, dst, epsg, res, bounds, resample="average", nodata=-9999.0):
     """Resample a raster or VRT onto a grid aligned to `bounds` (xmin, ymin, xmax, ymax) at `res`."""
     Path(dst).parent.mkdir(parents=True, exist_ok=True)

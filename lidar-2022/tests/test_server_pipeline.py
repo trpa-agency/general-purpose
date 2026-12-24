@@ -106,6 +106,13 @@ def test_full_synthetic_chain():
     assert 5 < np.percentile(chm[chm != nod], 90) < 40
     dsm, *_ = rio.read_tif(sorted((pub / "dsm_1m_tiles").glob("*.tif"))[0])
     assert np.median(dsm[dsm != nod]) > np.median(v)
+    for name in ("dtm", "dsm", "chm"):                                         # every tile cell is in the Basin raster, unchanged
+        big, (bx, by, br), epsg, bn = rio.read_tif(pub / "basin_1m" / f"lidar2022_{name}_1m.tif"); used = 0
+        assert epsg == 26910 and br == 1
+        for t in (pub / f"{name}_1m_tiles").glob("*.tif"):
+            a, (tx, ty, _), _, n = rio.read_tif(t); r, c = int(by - ty), int(tx - bx); ok = a != n; used += ok.sum()
+            assert np.array_equal(big[r:r + a.shape[0], c:c + a.shape[1]][ok], a[ok])
+        assert used == (big != bn).sum()                                       # and tiles do not overlap
     for f in lidar_server.METRIC_NAMES.values():
         assert (pub / "metrics_30m" / f).exists()
     for k in ("slope_deg", "northness", "eastness", "hli", "tpi_150m"):

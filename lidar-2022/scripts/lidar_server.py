@@ -11,8 +11,9 @@ Run from the lidar-2022 folder of the server's clone, with the Python that has l
     python scripts\\lidar_server.py terrain              DTM-derived predictors at terrain.res_m
     python scripts\\lidar_server.py fuels                canopy fuels for fire modeling, and a comparison to LANDFIRE
     python scripts\\lidar_server.py heights              height statistics and 30 m terrain on our grid and SIG's
+    python scripts\\lidar_server.py basin1m              one Basin-wide 1 m raster each for DTM, DSM, and CHM
     python scripts\\lidar_server.py publish              copy products, VRTs, logs, and a config snapshot to server.out_root
-    python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, fuels, heights, publish
+    python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, fuels, heights, basin1m, publish
 
     --synthetic     fake tiles in UTM 11N under data/, nothing read from or written to the share or F:
     --workers N     override lidar.workers for the tiles stage
@@ -570,6 +571,22 @@ def stage_heights(cfg, st, log, args):
         log.info(f"{folder}: {len(lay)} layers written")
 
 
+def stage_basin1m(cfg, st, log, args):
+    """Basin-wide 1 m rasters from the tiles: bare earth, surface, and canopy height."""
+    d = st["out"] / "basin_1m"; sets = {name: sorted(Path(st[key]).glob("*.tif")) for name, key, _ in TILE_SETS}
+    counts = {k: len(v) for k, v in sets.items()}
+    if not all(counts.values()) or len(set(counts.values())) > 1:
+        raise SystemExit(f"Tile counts should match and not be zero: {counts}. Rerun tiles first.")
+    need = 2.5 * sum(f.stat().st_size for v in sets.values() for f in v) / 1e9; free = _free_gb(st["out"])
+    log.info(f"{counts}; needs up to {need:,.0f} GB, {free:,.0f} GB free")
+    if need > free:
+        raise SystemExit("Not enough room on the local disk for the Basin-wide rasters")
+    for name, tifs in sets.items():
+        t0 = time.time(); f = d / f"lidar2022_{name}_1m.tif"
+        w, h, lo, hi, mean = rio.mosaic_cog(tifs, f, cfg["lidar"]["nodata"])
+        log.info(f"{f.name}: {w:,} x {h:,} cells, {f.stat().st_size / 1e9:.1f} GB, mean {mean:.1f} m, smoothed range {lo:.1f} to {hi:.1f} m, {(time.time() - t0) / 60:.1f} min")
+
+
 def stage_publish(cfg, st, log, args):
     pub = Path(st["publish"]); out = st["out"]
     try:
@@ -584,7 +601,7 @@ def stage_publish(cfg, st, log, args):
         if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime or dst.stat().st_size != src.stat().st_size:
             shutil.copy2(src, dst); n_new += 1
 
-    for sub in ["metrics_30m", "fuels_30m", "fuels_landfire_grid", "height_stats_30m", "sig_package"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
+    for sub in ["metrics_30m", "fuels_30m", "fuels_landfire_grid", "height_stats_30m", "sig_package", "basin_1m"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
         for f in list((out / sub).glob("*.tif")) + list((out / sub).glob("*.csv")):
             copy(f, pub / sub / f.name)
     for name, key, vrt_name in TILE_SETS:
@@ -607,7 +624,7 @@ def stage_publish(cfg, st, log, args):
 
 
 STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain,
-          "fuels": stage_fuels, "heights": stage_heights, "publish": stage_publish}
+          "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "publish": stage_publish}
 
 
 def main(argv=None):
