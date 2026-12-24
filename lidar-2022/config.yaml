@@ -72,6 +72,14 @@ taos:
   workers: 3
   density_min_height_m: 3.0
 
+tree_test:
+  # scripts/lidar_server.py treetest: treetop and crown methods to compare. Rules are explained in src/trees.py.
+  methods:
+    trpa_1m:   {res_m: 1.0, smooth_sigma_m: 1.0, min_height_m: 3.0, window_m_by_height: {5: 3, 15: 5, 25: 7, 999: 9}, crown_floor_frac: 0.5}   # the 00b_taos settings
+    trpa_05m:  {res_m: 0.5, smooth_sigma_m: 1.0, min_height_m: 3.0, window_m_by_height: {5: 3, 15: 5, 25: 7, 999: 9}, crown_floor_frac: 0.5}
+    ofo_1m:    {res_m: 1.0, smooth_sigma_m: 0.5, min_height_m: 5.0, radius_abc: [0, 0.0325, 0.25]}                                              # Open Forest Observatory defaults
+    ofo_05m:   {res_m: 0.5, smooth_sigma_m: 0.5, min_height_m: 5.0, radius_abc: [0, 0.0325, 0.25]}
+
 run:
   synthetic: true        # notebooks only: true = four small fake tiles. scripts/lidar_server.py ignores this and uses --synthetic
 

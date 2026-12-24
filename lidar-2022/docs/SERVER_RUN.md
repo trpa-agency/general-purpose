@@ -92,7 +92,15 @@ Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heig
 - Roofs the vendor did not classify as buildings can read as canopy. Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
 - Changing a `fuels` setting only needs `fuels` and `publish` again, not the tiles. Tiles processed before this stage existed are redone the next time `tiles` runs.
 
-Not in this script yet: tree tops and crowns. `00b_taos` and `src/c2t` do that from the CHM tiles, and need rasterio, geopandas, and scikit-image.
+## Tree test
+
+```powershell
+& $py scripts\lidar_server.py treetest
+```
+
+Runs four treetop and crown methods on six tiles that span the Basin's cover and height, and writes `outputs\tree_test`: one GeoPackage per tile with a `tops_` and `crowns_` layer per method, the 0.5 m canopy model, and `tree_test_summary.csv`. Needs `merge` and `basin1m`, and no extra packages. `--tiles A,B` picks the tiles, for example ones with field plots. Methods are in `tree_test` in `config.yaml`.
+
+`pct_cells_empty` should be near zero over land; a high value at 0.5 m means too few returns for that cell size. The summary shows how the methods differ, not which is right; that takes field-measured trees. It is not published and not part of `all`. The Basin-wide tree layer is not in this script yet.
 
 ## Reading the SIG layers
 

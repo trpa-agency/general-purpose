@@ -142,3 +142,24 @@ def test_full_synthetic_chain():
     ours, *_ = rio.read_tif(pub / "height_stats_30m" / "lidar2022_cover_gt2m_pct.tif"); merged, *_ = rio.read_tif(pub / "metrics_30m" / "lidar2022_cover_30m.tif")
     both = (ours >= 0) & (merged >= 0)
     assert both.sum() > 500 and np.abs(ours[both] - merged[both]).max() < 0.01           # the LAZ on F: gives the same cover as the tile run
+
+
+@pytest.mark.skipif(importlib.util.find_spec("laspy") is None, reason="laspy not installed")
+def test_tree_methods_on_synthetic_tiles():
+    """Runs on the files the full synthetic chain leaves behind."""
+    import pandas as pd
+    from osgeo import ogr
+    out = ROOT / "outputs" / "_synthetic"
+    if not (out / "basin_1m" / "lidar2022_chm_1m.tif").exists():
+        pytest.skip("run the full synthetic chain first")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import lidar_server
+    lidar_server.main(["treetest", "--synthetic", "--limit", "2"])
+    t = pd.read_csv(out / "tree_test" / "tree_test_summary.csv")
+    assert len(t) == 2 * 4 and (t["tops_per_ac_5m"] > 0).all() and t["median_crown_diam_m"].notna().all()
+    at_1m = t["method"].str.endswith("_1m")
+    assert (t["crown_share_of_area_pct"][at_1m] > 40).all() and (t["pct_cells_empty"][at_1m] < 30).all()
+    assert (t["pct_cells_empty"][~at_1m] > 30).all()                     # about 1 return per m2 is too sparse for 0.5 m, and the table says so
+    ds = ogr.Open(str(out / "tree_test" / f"{t['tile'].iloc[0]}_trees.gpkg"))
+    for m in t["method"].unique():
+        assert ds.GetLayer(f"tops_{m}").GetFeatureCount() == ds.GetLayer(f"crowns_{m}").GetFeatureCount() > 0

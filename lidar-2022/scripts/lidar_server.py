@@ -12,6 +12,7 @@ Run from the lidar-2022 folder of the server's clone, with the Python that has l
     python scripts\\lidar_server.py fuels                canopy fuels for fire modeling, and a comparison to LANDFIRE
     python scripts\\lidar_server.py heights              height statistics and 30 m terrain on our grid and SIG's
     python scripts\\lidar_server.py basin1m              Basin-wide 1 m DTM, DSM, CHM, slope, and hillshade
+    python scripts\\lidar_server.py treetest             compare treetop and crown methods on six tiles (not part of all)
     python scripts\\lidar_server.py publish              copy products, VRTs, logs, and a config snapshot to server.out_root
     python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, fuels, heights, basin1m, publish
 
@@ -592,6 +593,46 @@ def stage_basin1m(cfg, st, log, args):
         log.info(f"{f.name}: {w:,} x {h:,} cells, {f.stat().st_size / 1e9:.1f} GB, mean {mean:.1f}{unit}, smoothed range {lo:.1f} to {hi:.1f}{unit}, {(time.time() - t0) / 60:.1f} min")
 
 
+def stage_treetest(cfg, st, log, args):
+    """Treetop and crown methods side by side on a few tiles, for picking one before a Basin-wide run."""
+    from multiprocessing import get_context
+    from src import trees
+    grid = load_grid(st); L = cfg["lidar"]; nod = L["nodata"]; d = st["out"] / "tree_test"; m30 = st["out"] / "metrics_30m"
+    chm = st["out"] / "basin_1m" / "lidar2022_chm_1m.tif"
+    if not chm.exists() or not (m30 / METRIC_NAMES["cover"]).exists():
+        raise SystemExit("Run merge and basin1m first")
+    if not st["normalized"]:
+        raise SystemExit("lidar.normalized_dir is null, so there is no height-normalized LAZ to read")
+    sel = pd.read_csv(st["out"] / "selected_tiles.csv")
+    sel = sel[[(Path(st["normalized"]) / f"{Path(t).stem}_hag.laz").exists() for t in sel["tile"]]]
+    cover, p95 = (np.where((a := rio.read_tif(m30 / METRIC_NAMES[k])[0]) == nod, np.nan, a) for k in ("cover", "p95"))
+    if args.tiles:
+        want = {Path(t).stem for t in args.tiles.split(",")}; chosen = sel[[Path(t).stem in want for t in sel["tile"]]]
+    else:
+        picked = trees.pick_tiles(sel, cover, p95, grid, args.limit or 6); chosen = sel.loc[[k for k, *_ in picked]]
+        for k, c, h in picked:
+            log.info(f"{sel.at[k, 'tile']}: cover {c:.0f} percent, p95 height {h:.0f} m, centre {(sel.at[k, 'wxmin'] + sel.at[k, 'wxmax']) / 2:.0f}, {(sel.at[k, 'wymin'] + sel.at[k, 'wymax']) / 2:.0f}")
+    if chosen.empty:
+        raise SystemExit("No tiles to test")
+    d.mkdir(parents=True, exist_ok=True)
+    jobs = [{"tile": Path(t.tile).stem, "laz": str(Path(st["normalized"]) / f"{Path(t.tile).stem}_hag.laz"), "native": (t.xmin, t.ymin, t.xmax, t.ymax),
+             "epsg_src": int(t.epsg), "epsg": rio.epsg_of(cfg["crs"]["working"]), "chm_1m": str(chm), "out": str(d), "methods": cfg["tree_test"]["methods"],
+             "max_hag": L["max_hag_m"]} for t in chosen.itertuples()]
+    rows, bad = [], []
+    with get_context("spawn").Pool(min(args.workers or (2 if st["synthetic"] else int(L["workers"])), len(jobs))) as pool:
+        for r in pool.imap_unordered(trees.test_tile, jobs):
+            log.info(f"{r['tile']}: {r['status']}, {r['seconds']} s"); rows += r["rows"]
+            if r["status"] != "ok":
+                bad.append(r["tile"])
+    if rows:
+        t = pd.DataFrame(rows).sort_values(["tile", "method"]); t.round(2).to_csv(d / "tree_test_summary.csv", index=False)
+        log.info("Mean over tiles, tops of 5 m and up:\n" + t.drop(columns="tile").groupby("method").mean().round(1).T.to_string())
+        log.info("Tops of 5 m and up per acre, by tile:\n" + t.pivot(index="tile", columns="method", values="tops_per_ac_5m").round(0).to_string())
+        log.info(f"Points, crowns, and canopy models are in {d}")
+    if bad:
+        raise SystemExit(f"{len(bad)} tiles errored: {bad}")
+
+
 def stage_publish(cfg, st, log, args):
     pub = Path(st["publish"]); out = st["out"]
     try:
@@ -629,7 +670,7 @@ def stage_publish(cfg, st, log, args):
 
 
 STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain,
-          "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "publish": stage_publish}
+          "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "treetest": stage_treetest, "publish": stage_publish}
 
 
 def main(argv=None):
@@ -643,7 +684,7 @@ def main(argv=None):
     cfg, st = setup(args.synthetic)
     log = get_logger("lidar_server")
     log.info(f"stage={args.stage} synthetic={args.synthetic} python={sys.executable}")
-    stages = list(STAGES) if args.stage == "all" else [args.stage]
+    stages = [s for s in STAGES if s != "treetest"] if args.stage == "all" else [args.stage]
     for s in stages:
         t0 = time.time()
         log.info(f"---- {s} ----")
