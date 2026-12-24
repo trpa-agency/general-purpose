@@ -10,8 +10,9 @@ Run from the lidar-2022 folder of the server's clone, with the Python that has l
     python scripts\\lidar_server.py merge                30 m metric rasters from the tile partials
     python scripts\\lidar_server.py terrain              DTM-derived predictors at terrain.res_m
     python scripts\\lidar_server.py fuels                canopy fuels for fire modeling, and a comparison to LANDFIRE
+    python scripts\\lidar_server.py heights              height statistics and 30 m terrain on our grid and SIG's
     python scripts\\lidar_server.py publish              copy products, VRTs, logs, and a config snapshot to server.out_root
-    python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, fuels, publish
+    python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, fuels, heights, publish
 
     --synthetic     fake tiles in UTM 11N under data/, nothing read from or written to the share or F:
     --workers N     override lidar.workers for the tiles stage
@@ -423,13 +424,15 @@ def stage_fuels(cfg, st, log, args):
         return np.where(a == nod, np.nan, a)
     cover, height = load(need[0]), load(need[1])
     lay = {k: np.full((nrow, ncol), np.nan) for k in ("cbd", "cbh", "cfl")}
-    n_all = np.zeros((nrow, ncol))
+    n_all = np.zeros((nrow, ncol)); trial = {t: np.full((nrow, ncol), np.nan) for t in F["cbh_trial_thresholds"]}
     for r0, counts, cos in fuels.profile_strips(parts, grid):
         s = slice(r0, r0 + counts.shape[0])
         cbd = fuels.bulk_density_profile(counts, cos, lma=F["leaf_mass_per_area_kg_m2"], wood_density=F["wood_density_kg_m3"],
                                          omega=F["clumping_omega"], G=F["leaf_projection_g"])
         for k, v in fuels.canopy_fuels(cbd, height[s], F["cbh_threshold_kg_m3"], F["cbh_min_height_m"], F["smooth_window_m"]).items():
             lay[k][s] = v
+        for t in trial:
+            trial[t][s] = fuels.canopy_fuels(cbd, height[s], t, F["cbh_min_height_m"], F["smooth_window_m"])["cbh"]
         n_all[s] = counts.sum(axis=2)
     lay.update(cc=cover, ch=height)
     seen = np.isfinite(cover) & (n_all >= F["min_returns_per_cell"])
@@ -444,7 +447,11 @@ def stage_fuels(cfg, st, log, args):
             log.info(f"{k} ({units[k]}), forest cells: p10 {q[0]:.3f}, median {q[1]:.3f}, p90 {q[2]:.3f}")
     if forest.any():
         log.info(f"Forest cells {forest.sum():,} of {seen.sum():,}; canopy base at the {F['cbh_min_height_m']} m search floor in "
-                 f"{100 * (lay['cbh'][forest] <= F['cbh_min_height_m']).mean():.0f}% (ladder fuels reach the ground layer there)")
+                 f"{100 * (lay['cbh'][forest] <= F['cbh_min_height_m']).mean():.0f}%")
+        rows = [{"threshold_kg_m3": t, "pct_at_floor": 100 * (c[forest] <= F["cbh_min_height_m"]).mean(), **dict(zip(("p10_m", "median_m", "p90_m"), np.percentile(c[forest], [10, 50, 90]))),
+                 "pct_no_layer_reaches_it": 100 * (c[forest] >= height[forest]).mean()} for t, c in trial.items()]
+        pd.DataFrame(rows).round(2).to_csv(d / "cbh_threshold_trial.csv", index=False)
+        log.info("Canopy base height by threshold:\n" + pd.DataFrame(rows).round(2).to_string(index=False))
 
     # LANDFIRE's grid (EPSG 5070, 30 m) and integer units; nearest neighbour keeps the four layers of a cell together
     tr = rio.Transformer(wepsg, fuels.LANDFIRE_EPSG, (x0, y1 - nrow * g, x0 + ncol * g, y1))
@@ -459,7 +466,8 @@ def stage_fuels(cfg, st, log, args):
     tmp = rio.warp(dem_path, e / "_elev.tif", fuels.LANDFIRE_EPSG, 30, b, "average", nod)
     dem = rio.read_tif(tmp)[0]; tmp.unlink(); dem[dem == nod] = np.nan
     slope, aspect, flat = terrain.horn_slope_aspect(dem, 30.0)
-    for k, a in {"elev_m": dem, "slope_deg": slope, "aspect_deg": np.where(flat, -1, aspect)}.items():
+    aspect = terrain.true_aspect(aspect, dem.shape, b[0], b[3], 30.0, fuels.LANDFIRE_EPSG)      # this grid is tilted about 15 degrees here
+    for k, a in {"elev_m": dem, "slope_deg": slope, "aspect_deg": np.where(flat, -1, np.round(aspect) % 360)}.items():
         a = np.where(np.isfinite(a) & np.isfinite(dem), np.round(a), -9999)
         rio.write_tif(e / f"lidar2022_{k}.tif", a, b[0], b[3], 30, fuels.LANDFIRE_EPSG, -9999, integer=True)
 
@@ -486,6 +494,82 @@ def stage_fuels(cfg, st, log, args):
         pd.DataFrame(rows).round(3).to_csv(e / "landfire_comparison.csv", index=False)
 
 
+def _sig_grid(cfg, base):
+    """The grid SIG wants: LANDFIRE's, or the grid of a raster named in heights.sig_grid, covering the Basin grid."""
+    from osgeo import gdal, osr
+    from src import fuels
+    want = str(cfg["heights"].get("sig_grid") or "landfire")
+    b0 = (base["x0"], base["y1"] - base["nrow"] * base["g"], base["x0"] + base["ncol"] * base["g"], base["y1"])
+    if want.lower() == "landfire":
+        epsg = fuels.LANDFIRE_EPSG
+        b = fuels.landfire_bounds(rio.Transformer(base["epsg"], epsg, b0).bounds_dst(b0)); g = 30.0
+    else:                                              # exactly the raster's own cells and extent
+        ds = gdal.Open(want); gt = ds.GetGeoTransform(); epsg = rio._srs_epsg(osr.SpatialReference(wkt=ds.GetProjection()))
+        if not epsg or gt[2] or gt[4] or abs(gt[1] + gt[5]) > 1e-6:
+            raise SystemExit(f"{want}: need square, unrotated cells and a CRS with an EPSG code (found EPSG {epsg}, {gt})")
+        g = gt[1]; b = (gt[0], gt[3] + gt[5] * ds.RasterYSize, gt[0] + g * ds.RasterXSize, gt[3])
+    return {"name": "sig", "epsg": epsg, "x0": float(b[0]), "y1": float(b[3]), "g": float(g),
+            "nrow": int(round((b[3] - b[1]) / g)), "ncol": int(round((b[2] - b[0]) / g))}
+
+
+def stage_heights(cfg, st, log, args):
+    """Height statistics and 30 m terrain on our grid and on SIG's, from the height-normalized LAZ."""
+    from multiprocessing import get_context
+    from src import heights, terrain
+    H = cfg["heights"]; L = cfg["lidar"]; nod = L["nodata"]; x0, y1, g, nrow, ncol = load_grid(st)
+    if not st["normalized"]:
+        raise SystemExit("lidar.normalized_dir is null, so there is no height-normalized LAZ to read")
+    dem_path = st["out"] / f"terrain_{int(cfg['terrain']['res_m'])}m" / f"lidar2022_elev_{int(cfg['terrain']['res_m'])}m_mean.tif"
+    if not dem_path.exists():
+        raise SystemExit("Run the terrain stage first")
+    ours = {"name": "basin", "epsg": rio.epsg_of(cfg["crs"]["working"]), "x0": x0, "y1": y1, "g": g, "nrow": nrow, "ncol": ncol}
+    grids = [ours, _sig_grid(cfg, ours)]
+    log.info(f"SIG grid: EPSG {grids[1]['epsg']}, {grids[1]['g']:g} m, {grids[1]['ncol']} x {grids[1]['nrow']}, upper left {grids[1]['x0']:.0f}, {grids[1]['y1']:.0f}")
+    sel = pd.read_csv(st["out"] / "selected_tiles.csv"); parts = Path(st["partials"]).parent / "height_partials"; parts.mkdir(parents=True, exist_ok=True)
+    if args.tiles:
+        sel = sel[sel["tile"].map(lambda t: Path(t).stem).isin({Path(t).stem for t in args.tiles.split(",")})]
+    jobs, missing = [], []
+    for r in sel.itertuples():
+        stem = Path(r.tile).stem; p = Path(st["normalized"]) / f"{stem}_hag.laz"
+        if (Path(st["partials"]) / f"{stem}.noground").exists():
+            continue
+        if not p.exists():
+            missing.append(stem); continue
+        jobs.append({"tile": stem, "path": str(p), "bounds": (r.xmin, r.ymin, r.xmax, r.ymax), "src_epsg": int(r.epsg), "grids": grids,
+                     "out": str(parts / f"{stem}.npz"), "ground_class": L["ground_class"], "max_hag": L["max_hag_m"], "band": tuple(L["mid_canopy_band_m"])})
+    if missing:
+        raise SystemExit(f"{len(missing)} tiles have no height-normalized LAZ; run the tiles stage first. First few: {missing[:5]}")
+    if args.limit:
+        jobs = jobs[:: max(len(jobs) // args.limit, 1)][:args.limit]
+    workers = args.workers or (2 if st["synthetic"] else int(L["workers"])); t0 = time.time(); bad = []; new = 0
+    log.info(f"{len(jobs):,} tiles, {workers} workers")
+    with get_context("spawn").Pool(workers) as pool:
+        for i, r in enumerate(pool.imap_unordered(heights.tile_heights, jobs), 1):
+            if r["status"].startswith("error"):
+                bad.append(r["tile"]); log.warning(f"[{i}/{len(jobs)}] {r['tile']}: {r['status']}")
+            elif r["status"] == "ok":
+                new += 1
+                if new in (3, 10, 25) or new % 100 == 0:
+                    log.info(f"[{i}/{len(jobs)}] {r['tile']}: {r['seconds']} s; about {(time.time() - t0) / new * (len(jobs) - i) / 60:,.0f} min left")
+    if bad:
+        raise SystemExit(f"{len(bad)} tiles errored; rerun the same command to retry them")
+    if args.limit or args.tiles:
+        log.info(f"{new} tiles read in {(time.time() - t0) / 60:.1f} min; rasters are written on the full run"); return
+    files = [Path(j["out"]) for j in jobs]
+    for grd, folder in ((ours, "height_stats_30m"), (grids[1], "sig_package")):
+        d = st["out"] / folder; gx, gy, res, epsg = grd["x0"], grd["y1"], grd["g"], grd["epsg"]
+        lay = heights.summarize_grid(files, grd, H["min_returns"], H["min_returns_gt2m"])
+        tmp = rio.warp(dem_path, d / "_elev.tif", epsg, res, (gx, gy - grd["nrow"] * res, gx + grd["ncol"] * res, gy), "average", nod)
+        dem = rio.read_tif(tmp)[0]; tmp.unlink(); dem[dem == nod] = np.nan
+        lay.update(terrain.coarse_terrain(dem, res, gx, gy, epsg))
+        for k, a in lay.items():
+            rio.write_tif(d / f"lidar2022_{k}.tif", np.where(np.isfinite(a), a, nod), gx, gy, res, epsg, nod)
+            v = a[np.isfinite(a)]
+            if v.size and grd is ours:
+                q = np.percentile(v, [10, 50, 90]); log.info(f"{k}: n={v.size:,} p10 {q[0]:.2f}, median {q[1]:.2f}, p90 {q[2]:.2f}")
+        log.info(f"{folder}: {len(lay)} layers written")
+
+
 def stage_publish(cfg, st, log, args):
     pub = Path(st["publish"]); out = st["out"]
     try:
@@ -500,7 +584,7 @@ def stage_publish(cfg, st, log, args):
         if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime or dst.stat().st_size != src.stat().st_size:
             shutil.copy2(src, dst); n_new += 1
 
-    for sub in ["metrics_30m", "fuels_30m", "fuels_landfire_grid"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
+    for sub in ["metrics_30m", "fuels_30m", "fuels_landfire_grid", "height_stats_30m", "sig_package"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
         for f in list((out / sub).glob("*.tif")) + list((out / sub).glob("*.csv")):
             copy(f, pub / sub / f.name)
     for name, key, vrt_name in TILE_SETS:
@@ -523,7 +607,7 @@ def stage_publish(cfg, st, log, args):
 
 
 STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain,
-          "fuels": stage_fuels, "publish": stage_publish}
+          "fuels": stage_fuels, "heights": stage_heights, "publish": stage_publish}
 
 
 def main(argv=None):

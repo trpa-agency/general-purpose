@@ -9,7 +9,7 @@ Inputs are the DTM resampled (cell mean) to `res` and an optional boolean water 
     aspect_deg       downslope azimuth, degrees clockwise from north; -1 on flats (slope under flat_deg)
     northness        cos(aspect); 0 on flats
     eastness         sin(aspect); 0 on flats
-    hli              heat load index, McCune and Keon (2002) equation 3, latitude per grid row
+    hli              heat load index, McCune and Keon (2002) equation 1, latitude per grid row
     tpi_<r>m         topographic position: elevation minus mean elevation within an annulus out to r metres
     dist_water_m     Euclidean distance to the nearest water cell (only when a water mask is given)
 
@@ -41,9 +41,9 @@ def horn_slope_aspect(dem, res):
 
 def heat_load_index(slope_deg, aspect_deg, lat_deg):
     """
-    McCune and Keon (2002) equation 3, slopes 0 to 60 degrees, with the folded aspect that makes the
-    southwest the warmest exposure: A' = |180 - |aspect - 225||. Coefficients as published (and as
-    implemented in spatialEco::hli); verify against the paper before citing a value.
+    McCune and Keon (2002) equation 1, slopes capped at 60 degrees, with the folded aspect that makes the
+    southwest the warmest exposure: A' = |180 - |aspect - 225||. Coefficients match equation 1
+    in spatialEco::hli (checked Dec. 24, 2026); the paper itself was not checked.
     """
     S = np.radians(np.clip(slope_deg, 0, 60))
     asp = np.where(aspect_deg < 0, 0.0, aspect_deg)
@@ -78,6 +78,52 @@ def latitude_grid(shape, x0, y1, res, epsg):
     ct = osr.CoordinateTransformation(rio.srs(epsg), rio.srs(4326))
     xs = np.full(nr, x0 + nc * res / 2.0); ys = y1 - (np.arange(nr) + 0.5) * res
     return np.array(ct.TransformPoints(np.column_stack([xs, ys]).tolist()))[:, 1][:, None]
+
+
+def grid_north_azimuth(shape, x0, y1, res, epsg):
+    """True azimuth (degrees) of the grid's up direction at its centre: about -14.7 in EPSG 5070 at Tahoe, +1.9 in UTM 10N."""
+    from osgeo import osr
+    from src import rio
+    ct = osr.CoordinateTransformation(rio.srs(epsg), rio.srs(4326))
+    x, y = x0 + shape[1] * res / 2.0, y1 - shape[0] * res / 2.0
+    (lon0, lat0, _), (lon1, lat1, _) = ct.TransformPoint(x, y), ct.TransformPoint(x, y + 1000.0)
+    return float(np.degrees(np.arctan2((lon1 - lon0) * np.cos(np.radians(lat0)), lat1 - lat0)))
+
+
+def true_aspect(aspect, shape, x0, y1, res, epsg):
+    """Grid aspect to true-north aspect; flats stay -1."""
+    return np.where(aspect < 0, -1.0, (aspect + grid_north_azimuth(shape, x0, y1, res, epsg)) % 360.0)
+
+
+def hierarchical_slope_position(dem, windows=range(27, 2, -4)):
+    """
+    Topographic position summed over square windows of 27 down to 3 cells, after Murphy, Evans, and Storfer (2010) and
+    spatialEco::hsp. Returns (standardized, as_coded). `standardized` adds 100 * (d - mean) / sd at each scale, where d is
+    elevation minus the window mean. `as_coded` adds 100 * (d - mean / sd), which is what the R function computes because of
+    where its parentheses sit; large windows dominate it. Window means skip NoData (the R code returns NA there) and need
+    half the window. High values are ridges, low values are valley bottoms.
+    """
+    fin = np.isfinite(dem); base = np.nanmean(dem); z = np.where(fin, dem - base, 0.0)
+    std = np.zeros(dem.shape); raw = np.zeros(dem.shape)
+    for w in windows:
+        n = ndimage.uniform_filter(fin.astype(float), w, mode="constant")
+        s = ndimage.uniform_filter(z, w, mode="constant")
+        with np.errstate(invalid="ignore", divide="ignore"):
+            d = np.where(fin & (n >= 0.5), z - s / n, np.nan)
+        m, sd = np.nanmean(d), np.nanstd(d)
+        std += 100 * (d - m) / sd; raw += 100 * (d - m / sd)
+    return std, raw
+
+
+def coarse_terrain(dem, res, x0, y1, epsg):
+    """Terrain set for a 30 m grid, with aspect and heat load corrected to true north."""
+    slope, aspect, _ = horn_slope_aspect(dem, res)
+    aspect = true_aspect(aspect, dem.shape, x0, y1, res, epsg)
+    std, raw = hierarchical_slope_position(dem)
+    bad = ~np.isfinite(slope) | ~np.isfinite(dem)
+    out = {"elev_m": dem, "slope_deg": slope, "aspect_deg": aspect,
+           "hli": heat_load_index(slope, aspect, latitude_grid(dem.shape, x0, y1, res, epsg)), "hsp_standardized": std, "hsp_as_coded": raw}
+    return {k: (v if k == "elev_m" else np.where(bad, np.nan, v)) for k, v in out.items()}
 
 
 def terrain_products(dem, res, x0, y1, epsg, water=None, tpi_radii_m=(150, 500)):

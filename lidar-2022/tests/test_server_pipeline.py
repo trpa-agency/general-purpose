@@ -116,3 +116,13 @@ def test_full_synthetic_chain():
     assert epsg == 5070 and fr == 30 and (fx + 2362395) % 30 == 0 and (3267405 - fy) % 30 == 0 and nod == -9999
     el, *_ = rio.read_tif(pub / "fuels_landfire_grid" / "lidar2022_elev_m.tif")
     assert el.shape == cc.shape and 2350 < np.median(el[el > 0]) < 2550
+    for folder, code in (("height_stats_30m", 26910), ("sig_package", 5070)):
+        names = {p.stem.replace("lidar2022_", "") for p in (pub / folder).glob("*.tif")}
+        assert names >= {f"{s}_{k}" for s in ("all", "gt2") for k in ("mean", "median", "sd", "cv", "max", "skew", "kurt", "p10", "p25", "p75", "p90")}
+        assert names >= {"cover_gt2m_pct", "understory_frac_2_8m", "elev_m", "slope_deg", "aspect_deg", "hli", "hsp_standardized", "hsp_as_coded"}
+        m, _, epsg, nod = rio.read_tif(pub / folder / "lidar2022_gt2_mean.tif"); hi, *_ = rio.read_tif(pub / folder / "lidar2022_gt2_max.tif")
+        ok = m != nod
+        assert epsg == code and ok.sum() > 500 and (m[ok] >= 2).all() and (m[ok] <= hi[ok]).all()
+    ours, *_ = rio.read_tif(pub / "height_stats_30m" / "lidar2022_cover_gt2m_pct.tif"); merged, *_ = rio.read_tif(pub / "metrics_30m" / "lidar2022_cover_30m.tif")
+    both = (ours >= 0) & (merged >= 0)
+    assert both.sum() > 500 and np.abs(ours[both] - merged[both]).max() < 0.01           # the LAZ on F: gives the same cover as the tile run

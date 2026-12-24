@@ -63,10 +63,11 @@ Open the matching files in `data\processed\dtm_1m_tiles`, `chm_1m_tiles`, and `d
 & $py scripts\lidar_server.py merge
 & $py scripts\lidar_server.py terrain
 & $py scripts\lidar_server.py fuels
+& $py scripts\lidar_server.py heights
 & $py scripts\lidar_server.py publish
 ```
 
-Stop `tiles` with Ctrl+C at any time and rerun the same command; finished tiles are skipped and failed tiles are retried. Disconnecting an RDP session keeps it running, signing out does not. A scheduled task that runs while signed out does not see mapped drives, so give `server.out_root` and `lidar.normalized_dir` the UNC path behind F: in that case.
+`heights` reads the height-normalized LAZ on F:, so it needs `tiles` and `terrain` finished first. Time it with `heights --limit 6` before the full run. Stop `tiles` or `heights` with Ctrl+C at any time and rerun the same command; finished tiles are skipped and failed tiles are retried. Disconnecting an RDP session keeps it running, signing out does not. A scheduled task that runs while signed out does not see mapped drives, so give `server.out_root` and `lidar.normalized_dir` the UNC path behind F: in that case.
 
 ## Products
 
@@ -75,19 +76,28 @@ Stop `tiles` with Ctrl+C at any time and rerun the same command; finished tiles 
 - `terrain_10m`: elevation, slope, aspect, northness, eastness, heat load index, topographic position at 150 m and 500 m, and distance to water.
 - `fuels_30m`: canopy bulk density, canopy base height, canopy fuel load, cover, and height, in physical units on the 30 m grid.
 - `fuels_landfire_grid`: the package for the PROTECT fire modelers. Cover, height, base height, and bulk density in LANDFIRE integer units (percent, m x 10, m x 10, kg/m3 x 100), with elevation, slope, and aspect, all on LANDFIRE's own 30 m grid (EPSG 5070). Also `landfire_comparison.csv` and one difference raster per layer against LF2023 and LF2025.
+- `height_stats_30m`: height statistics from non-ground returns on our 30 m grid, plus 30 m terrain. `all_` layers use every non-ground return, including unclassified returns at ground level; `gt2_` layers use returns at 2 m and above. Each has mean, median, sd, cv, max, skew, kurt, p10, p25, p75, and p90. Also cover above 2 m, understory share (returns at 2 to 8 m over returns above 0.5 m), elevation, slope, aspect, heat load index, and hierarchical slope position.
+- `sig_package`: the same layers for SIG, computed from the points on their grid, not resampled. The grid is `heights.sig_grid`: LANDFIRE's 30 m grid by default, or the path to a SIG raster to copy its cells and extent.
 - `run_records`: preflight summary, tile index, tile logs, and the config used.
 
-All rasters are EPSG 26910 with heights in the delivery's vertical datum (expected NAVD88 GEOID18, metres; confirm for the metadata).
+Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heights in the delivery's vertical datum (expected NAVD88 GEOID18, metres; confirm for the metadata).
 
 ## Reading the fuel layers
 
 - Bulk density and base height are modeled from the return profile, not measured, and are not calibrated to Tahoe plots. The method is Martin-Ducup et al. (LidarForFuel); equations and sources are in `src/fuels.py`, settings in the `fuels` block of `config.yaml`. In the published test, agreement with field data was moderate in simple stands and low in complex ones.
-- Base height is searched from 2 m up so shrubs are not read as canopy. It can never be below 2 m, while LANDFIRE's median over the Basin is about 1.1 m, so expect LiDAR to read higher. `cbh_min_height_m` changes this.
+- Base height is searched from 2 m up so shrubs are not read as canopy. It can never be below 2 m, while LANDFIRE's median over the Basin is about 1.1 m, so expect LiDAR to read higher. `cbh_min_height_m` changes this. `fuels_30m\cbh_threshold_trial.csv` compares base height at several density thresholds; if most cells sit at 2 m, the layer reflects the setting and should not be shared.
 - The LiDAR is summer 2022. LANDFIRE has no LF2022 image service, so later disturbance shows up as a difference. LANDFIRE cover and height are class midpoints.
 - Roofs the vendor did not classify as buildings can read as canopy. Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
 - Changing a `fuels` setting only needs `fuels` and `publish` again, not the tiles. Tiles processed before this stage existed are redone the next time `tiles` runs.
 
 Not in this script yet: tree tops and crowns. `00b_taos` and `src/c2t` do that from the CHM tiles, and need rasterio, geopandas, and scikit-image.
+
+## Reading the SIG layers
+
+- The heat load index is McCune and Keon (2002) equation 1. Confirm with SIG that this is what they mean by environmental cooling capacity.
+- Hierarchical slope position comes in two versions. `hsp_standardized` weights every scale equally. `hsp_as_coded` reproduces the arithmetic in the published R function (`spatialEco::hsp`), which differs because of where a parenthesis sits. Ask SIG which they use.
+- Aspect and heat load on the 30 m grids are relative to true north. LANDFIRE's grid is tilted about 15 degrees at Tahoe. The `terrain_10m` aspect is relative to UTM grid north, within 2 degrees of true.
+- Kurtosis is not excess kurtosis: a normal distribution is 3. Percentiles are accurate to 0.25 m. Cells with under 400 returns, or under 30 returns above 2 m for the `gt2_` layers, are NoData.
 
 ## When something fails
 

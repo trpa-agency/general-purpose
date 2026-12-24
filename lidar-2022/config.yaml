@@ -90,6 +90,12 @@ terrain:
     - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/29", where: "1=1"}   # NHD Waterbody
     - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/1", where: "1=1"}    # Lake Tahoe
 
+heights:
+  # scripts/lidar_server.py heights: SIG's LiDAR variables, on our 30 m grid (height_stats_30m) and theirs (sig_package)
+  sig_grid: landfire                   # landfire = LANDFIRE's 30 m grid, EPSG 5070; or the path to a SIG 2026 fuels raster to copy its grid
+  min_returns: 400                     # returns a 30 m cell needs before anything is reported
+  min_returns_gt2m: 30                 # returns at 2 m and above needed for the gt2 statistics
+
 fuels:
   # scripts/lidar_server.py fuels: canopy fuel layers for the PROTECT fire modelers. Method and equations in src/fuels.py.
   # Rerun this stage after changing anything here; it takes minutes and does not reread the LAZ.
@@ -98,6 +104,7 @@ fuels:
   clumping_omega: 0.77                 # LidarForFuel default
   leaf_projection_g: 0.5               # LidarForFuel default
   cbh_threshold_kg_m3: 0.012           # LANDFIRE's definition of canopy base height
+  cbh_trial_thresholds: [0.012, 0.02, 0.03, 0.05]   # fuels_30m/cbh_threshold_trial.csv compares base height at each
   cbh_min_height_m: 2                  # search from here up, so shrubs do not count as canopy
   smooth_window_m: 3                   # running mean on the bulk density profile (odd number)
   forest_min_cover_pct: 10             # below this LANDFIRE calls a cell non-forest and codes it 0

@@ -16,7 +16,7 @@ N returns in or below it:
     FMA = 1 / (0.51 / WMA + 0.49 / LMA),  WMA = wood density / 500                kg/m2
     CBD = PAD * FMA                                                kg/m3
 Differences from the R code: the scan angle comes from the LAS record, not a rebuilt trajectory; the 3 m running mean
-is centred; and canopy base height follows LANDFIRE (lowest height where bulk density reaches 0.012 kg/m3), searched
+is centred and leaves out layers below cbh_min_height_m, so shrubs do not leak into the canopy; and canopy base height follows LANDFIRE (lowest height where bulk density reaches 0.012 kg/m3), searched
 from cbh_min_height_m up so shrubs are not read as canopy. The result is a modeled estimate, not a measurement, and
 has not been calibrated to Tahoe field plots.
 """
@@ -76,10 +76,12 @@ def canopy_fuels(cbd, height, threshold=0.012, cbh_min_height_m=2, window=3):
     nl = cbd.shape[-1]; z = np.arange(nl)
     top = np.where(np.isfinite(height), height, 0)[..., None]
     prof = np.where(z < np.ceil(top), cbd, 0.0)
-    pad = window // 2
-    cs = np.cumsum(np.concatenate([np.zeros(prof.shape[:-1] + (pad + 1,)), prof, np.zeros(prof.shape[:-1] + (pad,))], axis=-1), axis=-1)
-    smooth = (cs[..., window:] - cs[..., :-window]) / window
-    can = np.where(z >= cbh_min_height_m, smooth, 0.0)
+    pad = window // 2; use = (z >= cbh_min_height_m).astype(float)
+
+    def running(v):
+        cs = np.cumsum(np.concatenate([np.zeros(v.shape[:-1] + (pad + 1,)), v, np.zeros(v.shape[:-1] + (pad,))], axis=-1), axis=-1)
+        return cs[..., window:] - cs[..., :-window]
+    can = np.where(use > 0, running(prof * use) / np.maximum(running(use), 1), 0.0)
     hit = can >= threshold
     cbh = np.where(hit.any(axis=-1), hit.argmax(axis=-1), top[..., 0]).astype(float)
     cfl = np.where(z >= cbh[..., None], np.where(z >= cbh_min_height_m, prof, 0), 0).sum(axis=-1)

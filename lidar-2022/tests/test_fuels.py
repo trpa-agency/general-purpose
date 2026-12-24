@@ -37,9 +37,7 @@ def test_known_profile_is_recovered():
 def test_shrubs_are_not_canopy_and_open_ground_has_no_fuel():
     p = np.zeros((2, 80)); p[0, 0:2] = 0.5; p[0, 10:20] = 0.08     # shrubs under a lifted canopy
     f = fuels.canopy_fuels(p, np.array([20.0, np.nan]))
-    assert f["cbd"][0] == pytest.approx(0.5 / 3)                   # smoothing pulls the 1 to 2 m layer into the 2 to 3 m one
-    f = fuels.canopy_fuels(p, np.array([20.0, np.nan]), cbh_min_height_m=3)
-    assert f["cbd"][0] == pytest.approx(0.08) and f["cbh"][0] == 9
+    assert f["cbd"][0] == pytest.approx(0.08) and f["cbh"][0] == 9  # shrubs below 2 m do not leak into the canopy
     assert f["cbd"][1] == 0 and f["cfl"][1] == 0
 
 
