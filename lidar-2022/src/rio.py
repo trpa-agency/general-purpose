@@ -207,14 +207,32 @@ def build_vrt(vrt_path, tif_paths):
 def mosaic_cog(tif_paths, dst, nodata=-9999.0, threads=4):
     """One compressed, tiled GeoTIFF with overviews (COG layout) from aligned tiles. Cells are copied, not resampled.
     Returns (columns, rows, min, max, mean); the statistics are read from an overview."""
-    dst = Path(dst); dst.parent.mkdir(parents=True, exist_ok=True)
-    vrt = build_vrt(dst.with_suffix(".tmp.vrt"), tif_paths); tmp = dst.with_name(dst.stem + ".tmp.tif")
-    gdal.Translate(str(tmp), str(vrt), format="COG", noData=nodata,
+    vrt = build_vrt(Path(dst).with_suffix(".tmp.vrt"), tif_paths)
+    try:
+        return to_cog(vrt, dst, nodata, threads)
+    finally:
+        vrt.unlink(missing_ok=True)
+
+
+def dem_cog(dem, dst, kind, threads=4):
+    """Slope in degrees (Horn) or hillshade (sun at 315 degrees azimuth, 45 degrees altitude; 1 to 255, 0 is NoData) from a DEM in metres."""
+    dst = Path(dst); raw = dst.with_name(dst.stem + ".raw.tif")
+    opts = ["TILED=YES", "COMPRESS=ZSTD" if "ZSTD" in gdal.GetDriverByName("GTiff").GetMetadataItem("DMD_CREATIONOPTIONLIST") else "COMPRESS=LZW",
+            "BIGTIFF=YES", f"NUM_THREADS={int(threads)}"]
+    try:
+        gdal.DEMProcessing(str(raw), str(dem), kind, computeEdges=True, creationOptions=opts, **({"slopeFormat": "degree"} if kind == "slope" else {}))
+        return to_cog(raw, dst, 0 if kind == "hillshade" else -9999.0, threads)
+    finally:
+        raw.unlink(missing_ok=True)
+
+
+def to_cog(src, dst, nodata=-9999.0, threads=4):
+    dst = Path(dst); dst.parent.mkdir(parents=True, exist_ok=True); tmp = dst.with_name(dst.stem + ".tmp.tif")
+    gdal.Translate(str(tmp), str(src), format="COG", noData=nodata,
                    creationOptions=["COMPRESS=DEFLATE", "PREDICTOR=YES", "BIGTIFF=YES", f"NUM_THREADS={int(threads)}", "RESAMPLING=AVERAGE"])
     ds = gdal.Open(str(tmp)); size = (ds.RasterXSize, ds.RasterYSize); q = ds.GetRasterBand(1).ComputeStatistics(True)
     ds = None
-    for aux in (Path(str(tmp) + ".aux.xml"), vrt):
-        aux.unlink(missing_ok=True)
+    Path(str(tmp) + ".aux.xml").unlink(missing_ok=True)
     tmp.replace(dst)
     return (*size, *q[:3])
 

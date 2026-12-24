@@ -32,7 +32,7 @@ def horn_slope_aspect(dem, res):
     g, h, i = p[2:, :-2], p[2:, 1:-1], p[2:, 2:]
     dzdx = ((c + 2 * f + i) - (a + 2 * d + g)) / (8 * res)        # +x is east
     dzdy = ((a + 2 * b + c) - (g + 2 * h + i)) / (8 * res)        # +y is north (row 0 is the north edge)
-    slope = np.degrees(np.arctan(np.hypot(dzdx, dzdy)))
+    slope = np.where(np.isfinite(z), np.degrees(np.arctan(np.hypot(dzdx, dzdy))), np.nan)   # the weights skip the centre cell
     aspect = np.degrees(np.arctan2(-dzdx, -dzdy)) % 360.0         # direction of steepest descent
     flat = slope < FLAT_DEG
     aspect = np.where(flat, -1.0, aspect)

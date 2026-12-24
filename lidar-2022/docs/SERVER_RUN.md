@@ -72,7 +72,7 @@ Open the matching files in `data\processed\dtm_1m_tiles`, `chm_1m_tiles`, and `d
 
 ## Products
 
-- `basin_1m`: one Basin-wide 1 m GeoTIFF each for bare earth (`dtm`), surface (`dsm`), and canopy height (`chm`), with overviews. These are the ones to share and load; the cells are identical to the tiles.
+- `basin_1m`: one Basin-wide 1 m GeoTIFF each for bare earth (`dtm`), surface (`dsm`), and canopy height (`chm`), identical to the tiles, plus `slope` in degrees and `hillshade` (sun from the northwest at 45 degrees) from the bare earth. All have overviews. These are the ones to share and load. Rerunning `basin1m` keeps rasters that are already current.
 - `dtm_1m_tiles`, `dsm_1m_tiles`, `chm_1m_tiles`: 1 m tiles, each with a VRT to add to Pro. The DTM is NoData more than 10 m from a ground point, which leaves open water empty.
 - `metrics_30m`: cover above 2 m and 5 m, p95 height, mid-canopy fraction, return and ground density, solid fraction.
 - `terrain_10m`: elevation, slope, aspect, northness, eastness, heat load index, topographic position at 150 m and 500 m, and distance to water.

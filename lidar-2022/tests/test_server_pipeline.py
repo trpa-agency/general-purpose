@@ -67,6 +67,9 @@ def test_aspect_slope_conventions():
     assert np.allclose(a[5:-5, 5:-5], 270.0, atol=1e-6)
     _, _, flat = terrain.horn_slope_aspect(np.full((5, 5), 2000.0), res)
     assert flat.all()
+    hole = _plane(9, 9, res, 0.0, 0.5); hole[4, 4] = np.nan
+    s, *_ = terrain.horn_slope_aspect(hole, res)
+    assert np.isnan(s[3:6, 3:6]).all() and np.isfinite(s[0:3]).all()                   # a hole takes its neighbours and itself
 
 
 def test_hli_southwest_warmer_than_northeast():
@@ -113,6 +116,12 @@ def test_full_synthetic_chain():
             a, (tx, ty, _), _, n = rio.read_tif(t); r, c = int(by - ty), int(tx - bx); ok = a != n; used += ok.sum()
             assert np.array_equal(big[r:r + a.shape[0], c:c + a.shape[1]][ok], a[ok])
         assert used == (big != bn).sum()                                       # and tiles do not overlap
+    dem, _, _, dn = rio.read_tif(pub / "basin_1m" / "lidar2022_dtm_1m.tif"); dem[dem == dn] = np.nan
+    sl, _, epsg, sn = rio.read_tif(pub / "basin_1m" / "lidar2022_slope_1m.tif"); want, *_ = terrain.horn_slope_aspect(dem, 1.0)
+    ok = np.isfinite(want); ok[[0, -1]] = False; ok[:, [0, -1]] = False
+    assert epsg == 26910 and sl.shape == dem.shape and ok.sum() > 1e5 and np.abs(sl[ok] - want[ok]).max() < 0.05
+    hs, _, _, hn = rio.read_tif(pub / "basin_1m" / "lidar2022_hillshade_1m.tif")
+    assert hn == 0 and hs.shape == dem.shape and hs.max() <= 255 and (hs[ok] > 0).all() and not list((out / "basin_1m").glob("*.raw*"))
     for f in lidar_server.METRIC_NAMES.values():
         assert (pub / "metrics_30m" / f).exists()
     for k in ("slope_deg", "northness", "eastness", "hli", "tpi_150m"):
