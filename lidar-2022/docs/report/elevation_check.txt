@@ -1,0 +1,1 @@
+Ground elevation was compared with the 2022 bare earth raster already in SDE at 60 random 90-meter squares. The average difference was under 1 centimeter, and 95 percent of squares agreed within about 5 centimeters. A second comparison with USGS elevation at 49 squares gave the same result. This confirms the processing, not the accuracy of the survey itself.
