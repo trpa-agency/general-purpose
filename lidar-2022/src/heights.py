@@ -86,6 +86,13 @@ def tile_heights(args: dict) -> dict:
         return {"tile": args["tile"], "status": f"error: {type(e).__name__}: {e}", "seconds": round(time.time() - t0, 1)}
 
 
+def check_heights(n_ground, n_near):
+    """Ground returns sit near zero in a height-normalized tile and near 1,900 m in one that still holds elevations.
+    Noise is ignored: a block of points over water can be nearly all high noise, which is dropped later anyway."""
+    if not n_ground or n_near < 0.5 * n_ground:
+        raise ValueError(f"not height above ground: {n_near:,} of {n_ground:,} ground returns are within 5 m of zero")
+
+
 def _tile(args, out):
     import laspy
     from src import rio
@@ -96,14 +103,13 @@ def _tile(args, out):
         r1 = min(int(np.ceil((g["y1"] - b[1]) / g["g"])), g["nrow"]); c1 = min(int(np.ceil((b[2] - g["x0"]) / g["g"])), g["ncol"])
         if r1 > r0 and c1 > c0:
             work.append((g, tr, r0, c0, new_acc((r1 - r0, c1 - c0))))
-    npts = 0
+    npts = n_ground = n_near = 0
     with laspy.open(args["path"]) as f:
         extra = "HeightAboveGround" in list(f.header.point_format.dimension_names)
         for pts in f.chunk_iterator(5_000_000):
             h = np.asarray(pts["HeightAboveGround"] if extra else pts.z, dtype="float64")
-            if not extra and np.median(h) > 200:
-                raise ValueError("z looks like elevation, not height above ground")
             cls = np.asarray(pts.classification); npts += len(h)
+            g = h[cls == args["ground_class"]]; n_ground += len(g); n_near += int((np.abs(g) < 5).sum())
             keep = (h > -1) & (h <= args["max_hag"]) & ~np.isin(cls, NOISE_CLASSES + NONVEG_CLASSES)
             x, y, h = np.asarray(pts.x)[keep], np.asarray(pts.y)[keep], np.clip(h[keep], 0, None)
             first, ground = np.asarray(pts.return_number)[keep] == 1, cls[keep] == args["ground_class"]
@@ -111,6 +117,7 @@ def _tile(args, out):
                 X, Y = tr.forward(x, y)
                 accumulate(a, np.floor((g["y1"] - Y) / g["g"]).astype(np.int64) - r0,
                            np.floor((X - g["x0"]) / g["g"]).astype(np.int64) - c0, h, first, ground, args["band"])
+    check_heights(n_ground, n_near)
     save = {f"{g['name']}__sig": signature(g) for g in args["grids"]}
     for g, _, r0, c0, a in work:
         save[f"{g['name']}__off"] = np.array([r0, c0, *a["n_ret"].shape])

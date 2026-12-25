@@ -79,3 +79,21 @@ def test_slope_position_signs_and_nodata():
     std, raw = terrain.hierarchical_slope_position(dem)
     assert std[40, 40] > 100 and std[40, 20] < -100 and raw[40, 40] > raw[40, 20]      # ridge, then valley
     assert np.isnan(std[:5, :5]).all() and np.isfinite(std[40]).all()
+
+
+def test_noise_blocks_pass_and_elevations_fail(tmp_path):
+    laspy = pytest.importorskip("laspy")
+    rng = np.random.default_rng(5); n = 40000; b = (755010.0, 4319710.0, 755110.0, 4319810.0)
+    grid = dict(name="basin", epsg=26910, x0=755010, y1=4319810, g=30, nrow=4, ncol=4)
+
+    def tile(name, base):
+        las = laspy.LasData(laspy.LasHeader(point_format=6, version="1.4")); ground = np.arange(n) < n // 4; noise = np.arange(n) >= n // 2      # noise is the majority and comes last
+        las.x = rng.uniform(b[0], b[2], n); las.y = rng.uniform(b[1], b[3], n)
+        las.z = base + np.where(ground, 0.0, np.where(noise, 900.0, rng.uniform(2, 30, n)))
+        las.classification = np.where(ground, 2, np.where(noise, 18, 1)).astype("uint8"); las.return_number = np.ones(n, "uint8"); las.number_of_returns = np.ones(n, "uint8")
+        las.scan_angle = np.zeros(n, "int16"); las.write(tmp_path / name)
+        return heights.tile_heights({"tile": name, "path": str(tmp_path / name), "bounds": b, "src_epsg": 26910, "grids": [grid], "out": str(tmp_path / (name + ".npz")),
+                                     "ground_class": 2, "max_hag": 80, "band": BAND})
+    good = tile("heights.laz", 0.0); assert good["status"] == "ok", good
+    out = heights.summarize_grid([tmp_path / "heights.laz.npz"], grid); assert np.nanmax(out["all_max"]) <= 30.1
+    bad = tile("elevations.laz", 1900.0); assert "not height above ground" in bad["status"] and not (tmp_path / "elevations.laz.npz").exists()
