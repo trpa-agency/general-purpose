@@ -67,6 +67,15 @@ def _plane(nr, nc, res, dzdx, dzdy):
     return 2000 + dzdx * xx * res - dzdy * yy * res            # rows run north to south
 
 
+def test_percent_slope_is_rise_over_run(tmp_path):
+    z = _plane(40, 40, 1.0, 0.0, 0.5) + 2000; rio.write_tif(tmp_path / "dem.tif", z.astype("float32"), 750000, 4300000, 1.0, 26910, -9999.0)       # rises 1 m in every 2 m
+    rio.dem_cog(tmp_path / "dem.tif", tmp_path / "pct.tif", "slope_pct"); rio.dem_cog(tmp_path / "dem.tif", tmp_path / "deg.tif", "slope")
+    a = rio.read_tif(tmp_path / "pct.tif")[0][2:-2, 2:-2]; b = rio.read_tif(tmp_path / "deg.tif")[0][2:-2, 2:-2]
+    assert np.abs(a - 50).max() < 0.05 and np.abs(b - 26.565).max() < 0.05
+    p = terrain.terrain_products(z, 1.0, 750000, 4300000, 26910, tpi_radii_m=(5,)); assert np.abs(p["slope_pct"][2:-2, 2:-2] - 50).max() < 0.05
+    hole = z.copy(); hole[20, 20] = np.nan; q = terrain.terrain_products(hole, 1.0, 750000, 4300000, 26910, tpi_radii_m=(5,))
+    assert np.array_equal(np.isnan(q["slope_pct"]), np.isnan(q["slope_deg"])) and np.isnan(q["slope_pct"][19, 19])
+
 def test_aspect_slope_conventions():
     res = 10.0
     s, a, flat = terrain.horn_slope_aspect(_plane(20, 20, res, 0.0, 0.5), res)   # rises to the north: faces south
@@ -129,6 +138,8 @@ def test_full_synthetic_chain():
     sl, _, epsg, sn = rio.read_tif(pub / "basin_1m" / "lidar2022_slope_1m.tif"); want, *_ = terrain.horn_slope_aspect(dem, 1.0)
     ok = np.isfinite(want); ok[[0, -1]] = False; ok[:, [0, -1]] = False
     assert epsg == 26910 and sl.shape == dem.shape and ok.sum() > 1e5 and np.abs(sl[ok] - want[ok]).max() < 0.05
+    pc, _, epsg, pn = rio.read_tif(pub / "basin_1m" / "lidar2022_slope_pct_1m.tif"); full = 100 * np.tan(np.radians(want))       # the same slope in percent
+    assert epsg == 26910 and pn == sn and ((pc == pn) == (sl == sn)).all() and (np.abs(pc[ok] - full[ok]) / np.maximum(full[ok], 1)).max() < 0.01
     hs, _, _, hn = rio.read_tif(pub / "basin_1m" / "lidar2022_hillshade_1m.tif")
     assert hn == 0 and hs.shape == dem.shape and hs.max() <= 255 and (hs[ok] > 0).all() and not list((out / "basin_1m").glob("*.raw*"))
     chm, corner, _, bn = rio.read_tif(pub / "basin_1m" / "lidar2022_chm_1m.tif"); lay = {}

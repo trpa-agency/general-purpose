@@ -2,7 +2,7 @@
 
     python scripts\\load_sde.py                                       dry run: checks everything, writes nothing
     python scripts\\load_sde.py --load --connection C:\\...\\x.sde      load the rasters listed under sde_load in config.yaml
-    python scripts\\load_sde.py --load --connection C:\\...\\x.sde --only Slope_LiDAR_2022_1M
+    python scripts\\load_sde.py --load --connection C:\\...\\x.sde --only SlopePercent_LiDAR_2022_1M
 
 It only ever creates new rasters. If a name is already taken it stops there and never overwrites or deletes the raster.
 Rasters already loaded and verified are skipped, so rerun the same command after a failure.

@@ -11,7 +11,7 @@ Run from the lidar-2022 folder of the server's clone, with the Python that has l
     python scripts\\lidar_server.py terrain              DTM-derived predictors at terrain.res_m
     python scripts\\lidar_server.py fuels                canopy fuels for fire modeling, and a comparison to LANDFIRE
     python scripts\\lidar_server.py heights              height statistics and 30 m terrain on our grid and SIG's
-    python scripts\\lidar_server.py basin1m              Basin-wide 1 m DTM, DSM, CHM, slope, and hillshade
+    python scripts\\lidar_server.py basin1m              Basin-wide 1 m DTM, DSM, CHM, slope in degrees and percent, and hillshade
     python scripts\\lidar_server.py structure1m          1 m canopy cover and understory share from the points; resumable
     python scripts\\lidar_server.py treetest             compare treetop and crown methods on six tiles (not part of all)
     python scripts\\lidar_server.py trees                treetops and crowns for the whole Basin; resumable
@@ -595,7 +595,7 @@ def stage_heights(cfg, st, log, args):
 
 
 def stage_basin1m(cfg, st, log, args):
-    """Basin-wide 1 m rasters: bare earth, surface, and canopy height from the tiles, then slope and hillshade from bare earth.
+    """Basin-wide 1 m rasters: bare earth, surface, and canopy height from the tiles, then slope (degrees and percent) and hillshade from bare earth.
     A raster newer than what it is made from is kept."""
     d = st["out"] / "basin_1m"; sets = {name: sorted(Path(st[key]).glob("*.tif")) for name, key, _ in TILE_SETS}
     counts = {k: len(v) for k, v in sets.items()}
@@ -606,12 +606,12 @@ def stage_basin1m(cfg, st, log, args):
     if need > free:
         raise SystemExit("Not enough room on the local disk for the Basin-wide rasters")
     dtm = d / "lidar2022_dtm_1m.tif"
-    for name in [*sets, "slope", "hillshade"]:                         # dtm is written before the two made from it
+    for name in [*sets, "slope", "slope_pct", "hillshade"]:            # dtm is written before the three made from it
         t0 = time.time(); f = d / f"lidar2022_{name}_1m.tif"; src = sets.get(name, [dtm])
         if f.exists() and f.stat().st_mtime >= max(s.stat().st_mtime for s in src):
             log.info(f"{f.name}: already built"); continue
         w, h, lo, hi, mean = rio.mosaic_cog(src, f, cfg["lidar"]["nodata"]) if name in sets else rio.dem_cog(dtm, f, name)
-        unit = {"slope": " degrees", "hillshade": ""}.get(name, " m")
+        unit = {"slope": " degrees", "slope_pct": " percent", "hillshade": ""}.get(name, " m")
         log.info(f"{f.name}: {w:,} x {h:,} cells, {f.stat().st_size / 1e9:.1f} GB, mean {mean:.1f}{unit}, smoothed range {lo:.1f} to {hi:.1f}{unit}, {(time.time() - t0) / 60:.1f} min")
 
 

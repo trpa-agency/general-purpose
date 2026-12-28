@@ -104,7 +104,7 @@ def content():
         "**Height above ground.** Each point's elevation minus the ground surface below it. Points classified as noise and points more than 80 meters above ground were removed.",
         "**Top surface.** The highest first return in each 1-meter cell, including buildings.",
         "**Canopy height.** The highest first return above ground in each 1-meter cell, leaving out points classified as buildings, water, and bridges, with small pits filled.",
-        "**Slope and hillshade.** Calculated from the 1-meter ground surface.",
+        "**Slope and hillshade.** Calculated from the 1-meter ground surface. Slope is given in percent and in degrees.",
         "**Canopy cover and understory share.** The 30-meter measures described below, counted in each square meter. They show single crowns and openings. Averages of the 1-meter cells do not match the 30-meter layers, because crowns catch more laser pulses than open ground. On one test tile, 30-meter cover was 4 points higher.",
     ], 2)
     image("f_detail.png", 6.3, "Three views of the same 600-meter square: smooth ground surface, bumpy top surface with trees, and canopy height colored from zero to 40 meters", "Figure 2. The same 600-meter square in three 1-meter products. Height above ground is what turns the first two into a map of trees.")
@@ -181,9 +181,9 @@ def content():
 
     h1("Products and recommended use")
     table([["Folder", "Contents", "Grid", "Recommended use"],
-           ["basin_1m", "Ground surface, top surface, canopy height, slope, hillshade, canopy cover, and understory share", "1 m, UTM 10N", "Share; load all but the ground surface to SDE, which already has a matching one"],
-           ["metrics_30m", "Cover, height, understory share, and density", "30 m, UTM 10N", "Share; load cover, height, and understory share"],
-           ["height_stats_30m", "Height statistics and terrain", "30 m, UTM 10N", "Share; load the gt2 layers on request"],
+           ["basin_1m", "Ground surface, top surface, canopy height, slope, hillshade, canopy cover, and understory share", "1 m, UTM 10N", "Share; load to SDE as listed in Table 7"],
+           ["metrics_30m", "Cover, height, understory share, and density", "30 m, UTM 10N", "Share; use for stands and larger areas"],
+           ["height_stats_30m", "Height statistics and terrain", "30 m, UTM 10N", "Share; use the gt2 layers for trees"],
            ["terrain_10m", "Elevation, slope, aspect, heat load, slope position, and distance to water", "10 m, UTM 10N", "Share"],
            ["sig_package", "Height statistics and terrain on the LANDFIRE grid", "30 m, Albers", "Deliver to SIG"],
            ["fuels_30m", "Cover, height, bulk density, fuel load, and base height", "30 m, UTM 10N", "Internal; do not share base height"],
@@ -193,13 +193,62 @@ def content():
           [1960, 3500, 1500, 2400], "Table 6. Product folders")
     p("Files are GeoTIFF rasters with heights in meters and a NoData value of -9999, or 0 for hillshade. ArcGIS metadata with each raster gives its units, method, and limits. SIG's grid matches the LANDFIRE grid cell for cell, but SIG's rasters extend 50 kilometers past the Basin and these do not.")
 
+    h1("Expected SDE layers and map services")
+    p("This section is the plan for TRPA's databases and map server. Nothing in the 2022 columns has been loaded or published yet, except the bare earth raster, which was already in SDE. Names may change when the layers are published.")
+    h2("SDE layers")
+    p("Rasters go to the sde_imagery database and feature classes go to sde. All are owned by SDE and use NAD83 UTM zone 10 North. Every 2010 layer stays.")
+    table([["Layer", "2010, keep", "2022, new"],
+           ["Bare earth", "DEM_BareEarth_LiDAR_2010", "DEM_BareEarth_LiDAR_2022_1M (already loaded)"],
+           ["Top surface", "None", "DSM_LiDAR_2022_1M"],
+           ["Slope, percent", "Slope_LiDAR_2010", "SlopePercent_LiDAR_2022_1M"],
+           ["Slope classes", "Slope_Reclassified", "None; the map service draws classes from percent slope"],
+           ["Hillshade", "Hillshade_LiDAR_2010", "Hillshade_LiDAR_2022_1M"],
+           ["Canopy hillshade", "Hillshade_Canopy_LiDAR_2010", "None; the map service shades the top surface"],
+           ["Canopy height", "None", "CanopyHeight_LiDAR_2022_1M"],
+           ["Canopy cover", "None", "CanopyCover2m_LiDAR_2022_1M, CanopyCover5m_LiDAR_2022_1M"],
+           ["Understory share", "None", "UnderstoryShare_LiDAR_2022_1M"],
+           ["Trees", "Trees_36in_TAO_2010", "TreeTops_LiDAR_2022, TreeCrowns_LiDAR_2022"],
+           ["Canopy gaps", "None", "CanopyGaps_LiDAR_2022"]],
+          [1560, 2900, 4900], "Table 7. Expected SDE layers by year")
+    p("The seven new rasters should add about 15 gigabytes to sde_imagery, which now holds about 300. **Slope is loaded in percent** because the 2010 slope and TRPA's slope classes are in percent. The 2010 slope has 2-meter cells. On two test areas, the median slope of the two years was within 1 point.")
+    h2("Cached map services")
+    p("The 2022 layers people will want on a map each get their own cached map service on maps.trpa.org. Canopy cover above 5 meters stays in SDE only. A cached service is drawn ahead of time as one picture, so two years in one service would cover each other and could not be turned on and off separately.")
+    table([["Layer", "2010 service, keep", "2022 service, new", "Drawn as"],
+           ["Elevation", "Tahoe_Elevation", "Tahoe_Elevation_2022_Cached", "Elevation classes"],
+           ["Slope", "Slope_Class_Cached", "Tahoe_Slope_Percent_2022_Cached", "Five slope classes"],
+           ["Hillshade", "Tahoe_Hillshade_Cached", "Tahoe_Hillshade_2022_Cached", "Gray shading"],
+           ["Canopy hillshade", "Tahoe_Canopy_Hillshade_Cached", "Tahoe_Canopy_Hillshade_2022_Cached", "Gray shading"],
+           ["Canopy height", "None", "Tahoe_Canopy_Height_2022_Cached", "Height classes"],
+           ["Canopy cover", "None", "Tahoe_Canopy_Cover_2022_Cached", "Table 2 classes"],
+           ["Understory share", "None", "Tahoe_Understory_Share_2022_Cached", "Percent classes"],
+           ["Trees", "Large_Trees_Reference", "Tahoe_Trees_2022_Cached", "Crowns and tops"],
+           ["Canopy gaps", "None", "Tahoe_Canopy_Gaps_2022_Cached", "Filled outlines"]],
+          [1130, 2900, 3480, 1850], "Table 8. Expected map services by year")
+    table([["Setting", "Value"],
+           ["Source", "The SDE layers in Table 7, not the files on the project drive"],
+           ["Tile scheme", "Web Mercator, the same as TRPA's other cached services"],
+           ["Zoom levels", "8 to 19 (1:2,311,162 to 1:1,128), the same as Tahoe_Elevation. Trees and gaps start at level 15 (1:18,056)"],
+           ["Tile format", "PNG for color classes; Mixed for shaded layers"],
+           ["Operations", "Map, Query, and Data, so a click returns the cell value or tree height. Map only for the two hillshades"],
+           ["Cache size", "Up to about 330,000 tiles and 10 gigabytes for each Basin-wide service, estimated from the 2010 canopy hillshade tiles"],
+           ["Sharing", "Public, except trees and gaps, which stay with staff until they are compared with field measurements"]],
+          [1560, 7800], "Table 9. Recommended settings for the 2022 services")
+    p("The slope service uses the same classes as the 2010 service: 0 to 5, 5 to 15, 15 to 30, 30 to 50, and over 50 percent. One-meter detail is fully drawn by level 17. Levels 18 and 19 add no detail, but they keep a layer visible when someone zooms in to a parcel.")
+    h2("Labels by year")
+    p("Every raster and service should say its year where people see it. Keep the 2010 raster names and service addresses as they are, because existing maps and apps point to them. Change the layer names and portal titles instead.")
+    bullets([
+        "**Needs a year:** the layer named Slope in Slope_Class_Cached, the layer named Trees > 36\" in Large_Trees_Reference, the layer named Terrestrial Hillshade in Tahoe_Hillshade_Cached, and the raster Slope_Reclassified. The classes in Slope_Reclassified match the 2010 slope in every one of 180,000 cells compared. Confirm that Terrestrial Hillshade draws the 2010 raster before relabeling it.",
+        "**Already labeled 2010:** the bare earth layer in Tahoe_Elevation, the canopy hillshade service, and the other 2010 rasters in Table 7.",
+        "**Pattern for all titles:** the layer, then the year and source, such as Slope in Percent, 2022 LiDAR and Slope Classes, 2010 LiDAR.",
+    ])
+
     h1("Next steps")
     bullets([
         "Finish the Basin-wide treetop, crown, and canopy gap layers and add their results to this report.",
         "Compare cover, height, and treetops with field plots measured between about 2020 and 2024.",
         "Confirm with SIG which slope position version to use, whether height statistics should include low returns, and which heat load measure its model expects.",
         "Decide how to fill the northeast and east gap.",
-        "Deliver the final files through Box, then load the recommended layers to SDE.",
+        "Deliver the final files through Box, load the layers in Table 7 to SDE, and publish the services in Table 8.",
     ], 3)
 
     h1("References")
@@ -217,7 +266,7 @@ def content():
     p("File names start with lidar2022. The 30-meter statistics and terrain layers have the same names in height_stats_30m and sig_package.")
     table([["Layer", "Meaning", "Units"],
            ["chm_1m", "Canopy height", "Meters"], ["dtm_1m", "Ground surface elevation", "Meters, NAVD88"], ["dsm_1m", "Top surface elevation, including buildings", "Meters, NAVD88"],
-           ["slope_1m, hillshade_1m", "Slope and shaded relief of the ground", "Degrees; 0 to 255"],
+           ["slope_pct_1m, slope_1m", "Slope of the ground; 100 percent is 45 degrees", "Percent; degrees"], ["hillshade_1m", "Shaded relief of the ground", "0 to 255"],
            ["cover_1m, cover5m_1m", "First returns above 2 meters, and above 5 meters, in each square meter", "Percent"], ["midcanopy_1m", "Returns from 2 to 8 meters over returns above 0.5 meters, in each square meter", "Percent"],
            ["cover_30m, cover5m_30m", "First returns above 2 meters, and above 5 meters", "Percent"], ["p95_30m", "95th percentile height of returns above 2 meters", "Meters"],
            ["midcanopy_30m, understory_frac_2_8m", "Returns from 2 to 8 meters over returns above 0.5 meters", "Share, 0 to 1"],
@@ -227,7 +276,7 @@ def content():
            ["all_ or gt2_ p10, p25, p75, p90", "Height percentiles; the median is the 50th", "Meters"],
            ["all_ or gt2_ cv, skew, kurt", "Coefficient of variation, skewness, and kurtosis (a normal curve is 3)", "None"],
            ["cover_gt2m_pct", "Canopy cover, with the 400-return minimum", "Percent"],
-           ["elev_m, slope_deg", "Elevation and slope", "Meters; degrees"], ["aspect_deg", "Downhill direction clockwise from north; -1 is flat. True north at 30 meters, grid north at 10 meters", "Degrees"],
+           ["elev_m, slope_deg", "Elevation and slope", "Meters; degrees"], ["slope_pct", "Slope at 10 meters, in percent", "Percent"], ["aspect_deg", "Downhill direction clockwise from north; -1 is flat. True north at 30 meters, grid north at 10 meters", "Degrees"],
            ["northness, eastness", "Aspect as north to south and east to west", "-1 to 1"], ["hli", "Heat load index; higher is warmer", "Index"],
            ["hsp_standardized, hsp_as_coded", "Slope position, equal weights and published code; high is ridge, low is valley", "Index"],
            ["tpi_150m, tpi_500m", "Elevation compared with surroundings within 150 and 500 meters", "Meters"], ["dist_water_m", "Distance to the nearest mapped stream or lake", "Meters"],

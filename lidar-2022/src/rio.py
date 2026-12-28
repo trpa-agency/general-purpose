@@ -220,12 +220,12 @@ def mosaic_cog(tif_paths, dst, nodata=-9999.0, threads=4):
 
 
 def dem_cog(dem, dst, kind, threads=4):
-    """Slope in degrees (Horn) or hillshade (sun at 315 degrees azimuth, 45 degrees altitude; 1 to 255, 0 is NoData) from a DEM in metres."""
+    """Slope in degrees (Horn), slope_pct in percent (rise over run x 100), or hillshade (sun at 315 degrees azimuth, 45 degrees altitude; 1 to 255, 0 is NoData) from a DEM in metres."""
     dst = Path(dst); raw = dst.with_name(dst.stem + ".raw.tif")
     opts = ["TILED=YES", "COMPRESS=ZSTD" if "ZSTD" in gdal.GetDriverByName("GTiff").GetMetadataItem("DMD_CREATIONOPTIONLIST") else "COMPRESS=LZW",
             "BIGTIFF=YES", f"NUM_THREADS={int(threads)}"]
     try:
-        gdal.DEMProcessing(str(raw), str(dem), kind, computeEdges=True, creationOptions=opts, **({"slopeFormat": "degree"} if kind == "slope" else {}))
+        gdal.DEMProcessing(str(raw), str(dem), kind.removesuffix("_pct"), computeEdges=True, creationOptions=opts, **({} if kind == "hillshade" else {"slopeFormat": "percent" if kind == "slope_pct" else "degree"}))
         return to_cog(raw, dst, 0 if kind == "hillshade" else -9999.0, threads)
     finally:
         raw.unlink(missing_ok=True)

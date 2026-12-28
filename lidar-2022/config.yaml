@@ -129,7 +129,8 @@ sde_load:
   rasters:
     - {source: lidar2022_chm_1m.tif, name: CanopyHeight_LiDAR_2022_1M}
     - {source: lidar2022_dsm_1m.tif, name: DSM_LiDAR_2022_1M}
-    - {source: lidar2022_slope_1m.tif, name: Slope_LiDAR_2022_1M}
+    - {source: lidar2022_slope_pct_1m.tif, name: SlopePercent_LiDAR_2022_1M}      # SLOPE_LIDAR_2010 is in percent too
+    - {source: lidar2022_slope_1m.tif, name: SlopeDegrees_LiDAR_2022_1M, load: false, why: "TRPA uses percent slope; the percent raster is loaded instead"}
     - {source: lidar2022_hillshade_1m.tif, name: Hillshade_LiDAR_2022_1M}
     - {source: lidar2022_cover_1m.tif, name: CanopyCover2m_LiDAR_2022_1M}
     - {source: lidar2022_cover5m_1m.tif, name: CanopyCover5m_LiDAR_2022_1M}

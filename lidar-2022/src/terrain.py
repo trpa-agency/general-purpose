@@ -6,6 +6,7 @@ src/terrain.py - terrain predictors from the 2022 DTM, on one grid, for the DRI 
 Inputs are the DTM resampled (cell mean) to `res` and an optional boolean water mask on the same grid. Outputs:
     elev_m           DTM elevation, metres (NAVD88 per the 3DEP delivery; confirm in the pre-flight)
     slope_deg        Horn (1981) 3x3 slope
+    slope_pct        the same slope in percent, rise over run x 100
     aspect_deg       downslope azimuth, degrees clockwise from north; -1 on flats (slope under flat_deg)
     northness        cos(aspect); 0 on flats
     eastness         sin(aspect); 0 on flats
@@ -133,6 +134,7 @@ def terrain_products(dem, res, x0, y1, epsg, water=None, tpi_radii_m=(150, 500))
     out = {
         "elev_m": dem,
         "slope_deg": slope,
+        "slope_pct": 100 * np.tan(np.radians(slope)),
         "aspect_deg": aspect,
         "northness": np.where(flat, 0.0, np.cos(a)),
         "eastness": np.where(flat, 0.0, np.sin(a)),
@@ -141,7 +143,7 @@ def terrain_products(dem, res, x0, y1, epsg, water=None, tpi_radii_m=(150, 500))
     for r in tpi_radii_m:
         out[f"tpi_{int(r)}m"] = tpi(dem, res, r)
     bad = ~np.isfinite(slope)
-    for k in ("slope_deg", "aspect_deg", "northness", "eastness", "hli"):
+    for k in ("slope_deg", "slope_pct", "aspect_deg", "northness", "eastness", "hli"):
         out[k] = np.where(bad, np.nan, out[k])
     if water is not None and water.any():
         out["dist_water_m"] = np.where(np.isfinite(dem), ndimage.distance_transform_edt(~water) * res, np.nan)

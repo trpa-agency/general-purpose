@@ -109,7 +109,7 @@ After `publish` finishes:
 & $py scripts\write_metadata.py
 ```
 
-The dry run lists every layer, 104 rasters and 3 feature classes, and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every layer on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
+The dry run lists every layer, 106 rasters and 3 feature classes, and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every layer on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
 
 ## 7. Load the 1 m rasters to sde_imagery
 
@@ -124,7 +124,7 @@ This is a dry run: it checks the files, the database, the login, and the free sp
 & $py scripts\load_sde.py --connection C:\path\to\your_sde_imagery.sde --load
 ```
 
-It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, top surface, slope, hillshade, canopy cover above 2 m and 5 m, and understory share. The bare earth is left out because `SDE.DEM_BareEarth_LiDAR_2022_1M` already matches it. Each raster is copied with pyramids and statistics, compared with its source cell by cell in 24 random blocks, and given its metadata. The script never overwrites or deletes: a name that is taken by a different raster is reported and left alone. Rerun the same command after a failure.
+It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, top surface, slope in percent, hillshade, canopy cover above 2 m and 5 m, and understory share. The bare earth is left out because `SDE.DEM_BareEarth_LiDAR_2022_1M` already matches it, and slope in degrees because `SDE.SLOPE_LIDAR_2010` is in percent. The 2010 rasters stay as they are. Each raster is copied with pyramids and statistics, compared with its source cell by cell in 24 random blocks, and given its metadata. The script never overwrites or deletes: a name that is taken by a different raster is reported and left alone. Rerun the same command after a failure.
 
 ## 8. Load the feature classes to sde
 
@@ -135,16 +135,20 @@ It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, to
 
 The first line is a dry run with `Vector.sde`. The second loads treetops, crowns, and gaps with the same rules as the rasters: it checks counts, column totals, and 500 random shapes against the source, adds an index on the id and the metadata, and never overwrites or deletes. Crowns are the heavy layer. To leave them on F:, name the other two with `--only`.
 
+## 9. Cached map services
+
+Publish these from ArcGIS Pro once the SDE layers are loaded. The report lists each expected service, its source, and its settings (Tables 7 to 9). In short: one cached service for each layer and year, read from SDE, in the same Web Mercator tile scheme and zoom levels (8 to 19) as `Tahoe_Elevation`. Keep the 2010 services and their addresses, and put the year in every layer name and portal title.
+
 ## Adding source tiles later
 
 List USGS tiles in `lidar.extra_tiles` and run `& $py scripts\fetch_extra_tiles.py`, or put the LAZ in a folder listed in `lidar.extra_las_dirs`. Then run `check`, `preflight`, and every stage in step 5. `tiles` and `heights` process only the new tiles; the other stages rebuild the Basin-wide layers.
 
 ## Products
 
-- `basin_1m`: one Basin-wide 1 m GeoTIFF each for bare earth (`dtm`), surface (`dsm`), and canopy height (`chm`), identical to the tiles, plus `slope` in degrees and `hillshade` (sun from the northwest at 45 degrees) from the bare earth, and canopy cover above 2 m (`cover`) and 5 m (`cover5m`) and understory share (`midcanopy`) in percent. All have overviews. These are the ones to share and load. Rerunning `basin1m` keeps rasters that are already current.
+- `basin_1m`: one Basin-wide 1 m GeoTIFF each for bare earth (`dtm`), surface (`dsm`), and canopy height (`chm`), identical to the tiles, plus `slope` in degrees, `slope_pct` in percent, and `hillshade` (sun from the northwest at 45 degrees) from the bare earth, and canopy cover above 2 m (`cover`) and 5 m (`cover5m`) and understory share (`midcanopy`) in percent. All have overviews. These are the ones to share and load. Rerunning `basin1m` keeps rasters that are already current.
 - `dtm_1m_tiles`, `dsm_1m_tiles`, `chm_1m_tiles`: 1 m tiles, each with a VRT to add to Pro. The DTM is NoData more than 10 m from a ground point, which leaves open water empty.
 - `metrics_30m`: cover above 2 m and 5 m, p95 height, mid-canopy fraction, return and ground density, solid fraction.
-- `terrain_10m`: elevation, slope, aspect, northness, eastness, heat load index, topographic position at 150 m and 500 m, and distance to water.
+- `terrain_10m`: elevation, slope in degrees (`slope_deg`) and percent (`slope_pct`), aspect, northness, eastness, heat load index, topographic position at 150 m and 500 m, and distance to water.
 - `fuels_30m`: canopy bulk density, canopy base height, canopy fuel load, cover, and height, in physical units on the 30 m grid.
 - `fuels_landfire_grid`: the package for the PROTECT fire modelers. Cover, height, base height, and bulk density in LANDFIRE integer units (percent, m x 10, m x 10, kg/m3 x 100), with elevation, slope, and aspect, all on LANDFIRE's own 30 m grid (EPSG 5070). Also `landfire_comparison.csv` and one difference raster per layer against LF2023 and LF2025.
 - `height_stats_30m`: height statistics from non-ground returns on our 30 m grid, plus 30 m terrain. `all_` layers use every non-ground return, including unclassified returns at ground level; `gt2_` layers use returns at 2 m and above. Each has mean, median, sd, cv, max, skew, kurt, p10, p25, p75, and p90. Also cover above 2 m, understory share (returns at 2 to 8 m over returns above 0.5 m), elevation, slope, aspect, heat load index, and hierarchical slope position.
