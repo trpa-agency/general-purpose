@@ -194,7 +194,7 @@ def content():
     p("Files are GeoTIFF rasters with heights in meters and a NoData value of -9999, or 0 for hillshade. ArcGIS metadata with each raster gives its units, method, and limits. SIG's grid matches the LANDFIRE grid cell for cell, but SIG's rasters extend 50 kilometers past the Basin and these do not.")
 
     h1("Expected SDE layers and map services")
-    p("This section is the plan for TRPA's databases and map server. Nothing in the 2022 columns has been loaded or published yet, except the bare earth raster, which was already in SDE. Names may change when the layers are published.")
+    p("This section is the plan for TRPA's databases and map server. Nothing in the 2022 columns has been loaded or published yet, except the bare earth raster, which was already in SDE.")
     h2("SDE layers")
     p("Rasters go to the sde_imagery database and feature classes go to sde. All are owned by SDE and use NAD83 UTM zone 10 North. Every 2010 layer stays.")
     table([["Layer", "2010, keep", "2022, new"],
