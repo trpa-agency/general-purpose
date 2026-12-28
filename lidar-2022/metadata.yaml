@@ -1,0 +1,108 @@
+# Metadata text for every published 2022 LiDAR layer. scripts/write_metadata.py turns this into ArcGIS metadata.
+# A published raster with no entry here is an error, so a new layer cannot go out undescribed.
+
+common:
+  organization: Tahoe Regional Planning Agency (TRPA)
+  contact_name: Mason Bindl
+  contact_email: gis@trpa.gov
+  credits: >
+    Tahoe Regional Planning Agency. Source data: U.S. Geological Survey 3D Elevation Program,
+    CA_SierraNevada_B22 lidar, collected by NV5 Geospatial, 2021 to 2022.
+  source: >
+    U.S. Geological Survey 3D Elevation Program lidar point cloud, project CA_SierraNevada_B22, work units 5 and 8.
+    Collected Nov. 12, 2021 to Aug. 25, 2022, after the 2021 Caldor Fire. Quality Level 1. Heights are NAVD88 with
+    GEOID18, in meters. https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SierraNevada_B22/
+  accuracy: >
+    The source survey's tested elevation accuracy is 5.04 cm RMSE in open areas (9.88 cm at 95 percent confidence) and
+    24.69 cm at the 95th percentile under vegetation (USGS project report, Oct. 25, 2024). This describes the USGS bare
+    earth, not this layer. TRPA has not compared this layer with field measurements.
+  use_limitations: >
+    For planning and analysis. Not for navigation, engineering design, or legal boundaries. Shows conditions when the
+    lidar was flown, Nov. 2021 to Aug. 2022; later fire, treatment, growth, and tree death are not included. Areas with
+    no 2022 lidar, including strips along the northeast and east edges of the Basin, are NoData. Roofs that USGS did not
+    classify as buildings can read as canopy in developed areas.
+  tags: [LiDAR, "2022", Lake Tahoe, Tahoe Basin, TRPA, 3DEP]
+
+# {title} is completed with "Lake Tahoe Basin <title>, 2022 LiDAR, <grid>".
+folders:
+  basin_1m: {grid: 1 meter, crs: NAD83 UTM Zone 10N, how: "Calculated on each lidar tile at 1 m, then joined into one Basin-wide raster without resampling."}
+  metrics_30m: {grid: 30 meter, crs: NAD83 UTM Zone 10N, how: "Calculated from the lidar points in each 30 m cell, not from the 1 m rasters."}
+  height_stats_30m: {grid: 30 meter, crs: NAD83 UTM Zone 10N, how: "Calculated from the height-normalized lidar points in each 30 m cell. Cells with fewer than 400 returns are NoData."}
+  sig_package: {grid: "30 meter, LANDFIRE grid", crs: NAD83 Conus Albers, how: "Calculated from the height-normalized lidar points directly on LANDFIRE's 30 m grid, not resampled from another raster. Cells with fewer than 400 returns are NoData."}
+  terrain_10m: {grid: 10 meter, crs: NAD83 UTM Zone 10N, how: "Calculated from the 1 m bare earth averaged to 10 m."}
+  fuels_30m: {grid: 30 meter, crs: NAD83 UTM Zone 10N, how: "Modeled from the vertical profile of lidar returns in each 30 m cell with the method of Martin-Ducup and others (2025). Cells with canopy cover under 10 percent are 0."}
+  fuels_landfire_grid: {grid: "30 meter, LANDFIRE grid, fuels set", crs: NAD83 Conus Albers, how: "Moved from the 30 m UTM layers to LANDFIRE's grid by nearest neighbor, so the layers of a cell stay together, and written in LANDFIRE's integer units."}
+
+# Keys are file names without the lidar2022_ prefix and .tif. A list under "in" limits an entry to those folders.
+layers:
+  # 1 m
+  chm_1m: {title: Canopy Height, units: meters, topic: biota, tags: [canopy height, CHM, forest], text: "Height of the tallest vegetation above ground in each cell, from the highest first return. Points classified as buildings, water, and bridges are left out and small pits are filled."}
+  dsm_1m: {title: Digital Surface Model, units: "meters, NAVD88", topic: elevation, tags: [DSM, surface, elevation], text: "Elevation of the highest first return in each cell, including treetops and buildings."}
+  dtm_1m: {title: Bare Earth, units: "meters, NAVD88", topic: elevation, tags: [DTM, DEM, bare earth, elevation], text: "Average elevation of ground points in each cell, with gaps filled from the nearest ground point and light smoothing. Cells more than 10 m from a ground point are NoData, which leaves open water empty. This surface was made to measure vegetation height. For general terrain use, the TRPA enterprise raster DEM_BareEarth_LiDAR_2022_1M is preferred."}
+  slope_1m: {title: Slope, units: degrees, topic: elevation, tags: [slope, terrain], text: "Slope of the 1 m bare earth surface, Horn's method."}
+  hillshade_1m: {title: Hillshade, units: "0 to 255, 0 is NoData", topic: elevation, tags: [hillshade, terrain], text: "Shaded relief of the 1 m bare earth surface with light from the northwest at 45 degrees. For display, not measurement."}
+  # 30 m canopy
+  cover_30m: {title: Canopy Cover Above 2 Meters, units: percent, topic: biota, tags: [canopy cover, forest], text: "Share of first returns more than 2 m above ground."}
+  cover5m_30m: {title: Canopy Cover Above 5 Meters, units: percent, topic: biota, tags: [canopy cover, forest], text: "Share of first returns more than 5 m above ground."}
+  p95_30m: {title: Canopy Height 95th Percentile, units: meters, topic: biota, tags: [canopy height, forest], text: "Height below which 95 percent of the returns above 2 m fall. Steadier than the single highest point."}
+  midcanopy_30m: {title: Understory Share, units: "share, 0 to 1", topic: biota, tags: [understory, ladder fuel, forest], text: "Returns from 2 to 8 m above ground as a share of all returns above 0.5 m. Higher values suggest more ladder fuel."}
+  return_density_30m: {title: Return Density, units: returns per square meter, topic: elevation, tags: [quality, density], text: "Lidar returns used per square meter. For judging how well a cell was sampled."}
+  ground_density_30m: {title: Ground Return Density, units: returns per square meter, topic: elevation, tags: [quality, density], text: "Ground returns per square meter. Low values mean the bare earth is less certain."}
+  solid_frac_30m: {title: Solid Surface Share, units: "share, 0 to 1", topic: environment, tags: [quality, buildings], text: "Share of first returns above 2 m that were the pulse's only return. Values near 1 suggest a roof or rock instead of tree canopy."}
+  cover_gt2m_pct: {title: "Canopy Cover Above 2 Meters, 400-Return Minimum", units: percent, topic: biota, tags: [canopy cover, forest], text: "Share of first returns more than 2 m above ground."}
+  understory_frac_2_8m: {title: "Understory Share, 400-Return Minimum", units: "share, 0 to 1", topic: biota, tags: [understory, ladder fuel, forest], text: "Returns from 2 to 8 m above ground as a share of all returns above 0.5 m. Higher values suggest more ladder fuel."}
+  # terrain
+  elev_10m_mean: {title: Elevation, units: "meters, NAVD88", topic: elevation, tags: [elevation, terrain], text: "Average elevation of the 1 m bare earth cells in each 10 m cell."}
+  elev_m: {title: Elevation, units: "meters, NAVD88", topic: elevation, tags: [elevation, terrain], text: "Average bare earth elevation in each cell."}
+  slope_deg: {title: Slope, units: degrees, topic: elevation, tags: [slope, terrain], text: "Slope of the averaged bare earth, Horn's method. Gentler than slope measured at 1 m."}
+  aspect_deg: {title: Aspect, units: "degrees clockwise from true north, -1 is flat", topic: elevation, tags: [aspect, terrain], text: "Direction the slope faces, relative to true north."}
+  aspect_deg_10m: {title: Aspect, units: "degrees clockwise from UTM grid north, -1 is flat", topic: elevation, tags: [aspect, terrain], text: "Direction the slope faces, relative to UTM grid north, which is within 2 degrees of true north in the Basin."}
+  slope_deg_10m: {title: Slope, units: degrees, topic: elevation, tags: [slope, terrain], text: "Slope of the 10 m averaged bare earth, Horn's method."}
+  northness_10m: {title: Northness, units: "-1 to 1", topic: elevation, tags: [aspect, terrain], text: "Cosine of aspect. 1 faces north and -1 faces south."}
+  eastness_10m: {title: Eastness, units: "-1 to 1", topic: elevation, tags: [aspect, terrain], text: "Sine of aspect. 1 faces east and -1 faces west."}
+  hli: &hli {title: Heat Load Index, units: "index, higher is warmer", topic: environment, tags: [heat load, solar, terrain], text: "Estimate of how warm a site is from its slope, aspect, and latitude, from McCune and Keon (2002), equation 1."}
+  hli_10m: *hli
+  tpi_150m_10m: {title: Topographic Position at 150 Meters, units: meters, topic: elevation, tags: [topographic position, terrain], text: "Elevation compared with the average within 150 m. Positive is higher than the surroundings."}
+  tpi_500m_10m: {title: Topographic Position at 500 Meters, units: meters, topic: elevation, tags: [topographic position, terrain], text: "Elevation compared with the average within 500 m. Positive is higher than the surroundings."}
+  dist_water_m_10m: {title: Distance to Water, units: meters, topic: environment, tags: [water, streams, terrain], text: "Distance to the nearest mapped stream, lake, or Lake Tahoe shoreline. Streams include ones that flow only part of the year."}
+  hsp_standardized: {title: "Hierarchical Slope Position, Equal Weights", units: "index, high is ridge and low is valley", topic: elevation, tags: [slope position, terrain], text: "Position on the slope compared with surroundings at several distances, after Murphy, Evans, and Storfer (2010), with every distance weighted equally."}
+  hsp_as_coded: {title: "Hierarchical Slope Position, Published Code", units: "index, high is ridge and low is valley", topic: elevation, tags: [slope position, terrain], text: "Position on the slope compared with surroundings at several distances, reproducing the arithmetic in the published R function spatialEco::hsp. It differs from the equal weights version because of where a parenthesis sits in that code."}
+  # fuels
+  cc_30m: {title: Canopy Cover for Fuels, units: percent, topic: biota, tags: [canopy cover, fuels, wildfire], text: "Canopy cover above 2 m, set to 0 where cover is under 10 percent to match LANDFIRE's rule for forest."}
+  ch_30m: {title: Canopy Height for Fuels, units: meters, topic: biota, tags: [canopy height, fuels, wildfire], text: "95th percentile canopy height, set to 0 where cover is under 10 percent."}
+  cbd_30m: {title: Canopy Bulk Density, units: kilograms per cubic meter, topic: biota, tags: [bulk density, fuels, wildfire], status: experimental, text: "Largest canopy fuel density in a 3 m running average of the vertical profile."}
+  cfl_30m: {title: Canopy Fuel Load, units: kilograms per square meter, topic: biota, tags: [fuel load, fuels, wildfire], status: experimental, text: "Total fine canopy fuel above each square meter of ground."}
+  cbh_30m: {title: Canopy Base Height, units: meters, topic: biota, tags: [base height, fuels, wildfire], status: not for use, text: "Lowest height with enough canopy fuel to carry fire upward."}
+  cc_landfire_units: {title: Canopy Cover for Fuels, units: percent, topic: biota, tags: [canopy cover, fuels, wildfire], text: "Canopy cover above 2 m, 0 where cover is under 10 percent."}
+  ch_landfire_units: {title: Canopy Height for Fuels, units: meters times 10, topic: biota, tags: [canopy height, fuels, wildfire], text: "95th percentile canopy height, 0 where cover is under 10 percent."}
+  cbd_landfire_units: {title: Canopy Bulk Density, units: kilograms per cubic meter times 100, topic: biota, tags: [bulk density, fuels, wildfire], status: experimental, text: "Largest canopy fuel density in a 3 m running average of the vertical profile."}
+  cbh_landfire_units: {title: Canopy Base Height, units: meters times 10, topic: biota, tags: [base height, fuels, wildfire], status: not for use, text: "Lowest height with enough canopy fuel to carry fire upward."}
+
+# all_<stat> and gt2_<stat> in height_stats_30m and sig_package
+height_sets:
+  all: {name: All Returns, text: "Uses every return not classified as ground, including low returns near ground level, so values run lower than tree height. Use the gt2 layers to describe trees."}
+  gt2: {name: Returns Above 2 Meters, text: "Uses only returns at 2 m and above. This is the set to use for describing trees. Cells with fewer than 30 such returns are NoData."}
+height_stats:
+  mean: {name: Mean Height, units: meters, text: Average height above ground.}
+  median: {name: Median Height, units: meters, text: Middle height above ground.}
+  max: {name: Maximum Height, units: meters, text: "Highest return above ground. Values near 80 m are the processing limit and may be a wire, a bird, or a cliff edge."}
+  sd: {name: Height Standard Deviation, units: meters, text: Spread of heights above ground.}
+  cv: {name: Height Coefficient of Variation, units: none, text: Standard deviation of height divided by the mean.}
+  skew: {name: Height Skewness, units: none, text: Lopsidedness of the height distribution. Can be very large in open cells with few tall returns.}
+  kurt: {name: Height Kurtosis, units: "none, a normal distribution is 3", text: Peakedness of the height distribution. Can be very large in open cells with few tall returns.}
+  p10: {name: Height 10th Percentile, units: meters, text: Height below which 10 percent of returns fall.}
+  p25: {name: Height 25th Percentile, units: meters, text: Height below which 25 percent of returns fall.}
+  p75: {name: Height 75th Percentile, units: meters, text: Height below which 75 percent of returns fall.}
+  p90: {name: Height 90th Percentile, units: meters, text: Height below which 90 percent of returns fall.}
+
+# diff_lidar_minus_<LF version>_<layer> in fuels_landfire_grid
+landfire_diff_how: "Both sources are on LANDFIRE's 30 m grid and were converted to the units given here before subtracting. Cells that either source does not call forest are NoData."
+landfire_diff:
+  cc: {name: Canopy Cover, units: percentage points}
+  ch: {name: Canopy Height, units: meters}
+  cbh: {name: Canopy Base Height, units: meters, status: not for use}
+  cbd: {name: Canopy Bulk Density, units: kilograms per cubic meter, status: experimental}
+
+status_text:
+  experimental: "EXPERIMENTAL. This is a modeled estimate that has not been calibrated or checked against Tahoe field plots."
+  not for use: "NOT FOR USE. No reasonable setting gave a believable base height in the Basin, so this layer should not be published, shared, or used for modeling. Use LANDFIRE for canopy base height."

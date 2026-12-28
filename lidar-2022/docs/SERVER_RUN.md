@@ -71,6 +71,32 @@ Open the matching files in `data\processed\dtm_1m_tiles`, `chm_1m_tiles`, and `d
 
 `heights` reads the height-normalized LAZ on F:, so it needs `tiles` and `terrain` finished first. Time it with `heights --limit 6` before the full run. Stop `tiles` or `heights` with Ctrl+C at any time and rerun the same command; finished tiles are skipped and failed tiles are retried. Disconnecting an RDP session keeps it running, signing out does not. A scheduled task that runs while signed out does not see mapped drives, so give `server.out_root` and `lidar.normalized_dir` the UNC path behind F: in that case.
 
+## 6. Metadata
+
+After `publish` finishes:
+
+```powershell
+& $py scripts\write_metadata.py --dry-run
+& $py scripts\write_metadata.py
+```
+
+The dry run lists all 101 layers and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every raster on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
+
+## 7. Load the 1 m rasters to sde_imagery
+
+```powershell
+& $py scripts\load_sde.py
+```
+
+This is a dry run: it checks the files, the database, the login, and the free space, and writes nothing. It uses `Raster.sde`, which signs in as you and maps to the database user DBO. The rasters already there belong to SDE, so the real load needs a connection file that signs in to `sde_imagery` as `sde`. Make one in ArcGIS Pro and keep it out of the repo, because it holds the password. Then:
+
+```powershell
+& $py scripts\load_sde.py --connection C:\path\to\your_sde_imagery.sde
+& $py scripts\load_sde.py --connection C:\path\to\your_sde_imagery.sde --load
+```
+
+It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, top surface, slope, and hillshade. The bare earth is left out because `SDE.DEM_BareEarth_LiDAR_2022_1M` already matches it. Each raster is copied with pyramids and statistics, compared with its source cell by cell in 24 random blocks, and given its metadata. The script never overwrites or deletes: a name that is taken by a different raster is reported and left alone. Rerun the same command after a failure.
+
 ## Adding source tiles later
 
 List USGS tiles in `lidar.extra_tiles` and run `& $py scripts\fetch_extra_tiles.py`, or put the LAZ in a folder listed in `lidar.extra_las_dirs`. Then run `check`, `preflight`, and every stage in step 5. `tiles` and `heights` process only the new tiles; the other stages rebuild the Basin-wide layers.

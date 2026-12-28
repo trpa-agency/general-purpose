@@ -67,7 +67,7 @@ def content():
     image("logo.png", 1.5, "Tahoe Regional Planning Agency logo", jc="left", keep=False)
     p("2022 LiDAR Forest Structure and Terrain", "Title")
     p("Methods and results for the Lake Tahoe Basin", "Subtitle")
-    p("Tahoe Regional Planning Agency. Draft for review, Dec. 24, 2026.", "Byline")
+    p("Tahoe Regional Planning Agency. Draft for review, Dec. 28, 2026.", "Byline")
 
     h1("Summary")
     p("TRPA processed the 2022 U.S. Geological Survey (USGS) airborne LiDAR into a consistent set of maps of forest structure and terrain for the Lake Tahoe Basin. The set includes 1-meter surfaces for detailed mapping, 30-meter forest and terrain layers for analysis, and a package on the grid used by Spatial Informatics Group (SIG) for wildfire modeling.")
@@ -84,8 +84,9 @@ def content():
     p("LiDAR measures distance with laser pulses from an aircraft. Some pulses reflect from leaves and branches and others reach the ground, so one survey describes both the forest and the land under it. The source is the USGS 3D Elevation Program survey of the Sierra Nevada.")
     table([["Item", "Value"],
            ["Survey", "USGS 3D Elevation Program, project CA_SierraNevada_B22, work units 5 and 8"],
-           ["Collected", "Nov. 12, 2021, to Aug. 25, 2022, after the 2021 Caldor Fire"],
+           ["Collected", "Nov. 12, 2021, to Aug. 25, 2022, by NV5 Geospatial, after the 2021 Caldor Fire"],
            ["USGS quality level", "Quality Level 1; both work units meet USGS requirements"],
+           ["Tested ground elevation accuracy", "5.0 centimeters RMSE in open areas; 24.7 centimeters at the 95th percentile under vegetation"],
            ["Elevation reference", "NAVD88 heights in meters, GEOID18"],
            ["Original map projection", "NAD83(2011) UTM zones 10 North and 11 North"],
            ["Tiles used", "1,639 of 17,460 in the archive touch the Basin and a 500-meter buffer; 156.5 gigabytes and 33 billion points"],
@@ -93,7 +94,7 @@ def content():
            ["Point density", "Median of 21.8 points per square meter across the selected tiles"]],
           [2700, 6660], "Table 1. Source data")
     p("USGS gives one date range for each work unit. The flight date for any single location is not known from the files reviewed, and it matters: the range spans winter and summer, so deciduous trees may be bare in some areas.")
-    image("f_extent.png", 2.5, "Shaded relief map of the ground surface around Lake Tahoe with the TRPA boundary, showing gaps along the northeast and east edges and two missing tiles south of the lake", "Figure 1. The 2022 ground surface and the TRPA boundary. White areas inside the boundary have no data: the northeast and east edges, two adjoining missing tiles south of the lake, and smaller lakes.")
+    image("f_extent.png", 2.35, "Shaded relief map of the ground surface around Lake Tahoe with the TRPA boundary, showing gaps along the northeast and east edges and two missing tiles south of the lake", "Figure 1. The 2022 ground surface and the TRPA boundary. White areas inside the boundary have no data: the northeast and east edges, two adjoining missing tiles south of the lake, and smaller lakes.")
 
     h1("Methods")
     h2("From points to surfaces")
@@ -162,7 +163,7 @@ def content():
 
     h1("Accuracy and limits")
     bullets([
-        "**No field validation yet.** No layer has been compared with field-measured trees or plots. USGS lists no tested vertical accuracy in the tile records reviewed.",
+        "**No field validation yet.** No layer has been compared with field-measured trees or plots. The accuracy in Table 1 is what USGS tested for its own ground surface. It does not describe the forest layers.",
         "**The data show 2022.** Later fire, treatment, growth, and tree death are not included. Delayed mortality from the Caldor Fire may not be fully captured.",
         "**Developed areas need care.** TRPA has not confirmed how completely USGS classified buildings, so some roofs may be counted as canopy. The solid surface share layer helps find them.",
         "**Extreme values can be false.** A maximum height near 80 meters is the processing limit and may be a wire, a bird, or a cliff edge. Use the 95th percentile for canopy height.",
@@ -172,7 +173,7 @@ def content():
 
     h1("Products and recommended use")
     table([["Folder", "Contents", "Grid", "Recommended use"],
-           ["basin_1m", "Ground surface, top surface, canopy height, slope, and hillshade", "1 m, UTM 10N", "Share; load canopy height and top surface to SDE. SDE already has a matching ground surface"],
+           ["basin_1m", "Ground surface, top surface, canopy height, slope, and hillshade", "1 m, UTM 10N", "Share; load all but the ground surface to SDE, which already has a matching one"],
            ["metrics_30m", "Cover, height, understory share, and density", "30 m, UTM 10N", "Share; load cover, height, and understory share"],
            ["height_stats_30m", "Height statistics and terrain", "30 m, UTM 10N", "Share; load the gt2 layers on request"],
            ["terrain_10m", "Elevation, slope, aspect, heat load, slope position, and distance to water", "10 m, UTM 10N", "Share"],
@@ -181,7 +182,7 @@ def content():
            ["fuels_landfire_grid", "Fuels in LANDFIRE units and difference maps", "30 m, Albers", "Internal; do not share base height"],
            ["LAZ_HAG", "Point clouds with height above ground", "Points", "Internal; future tree mapping"]],
           [1960, 3500, 1500, 2400], "Table 6. Product folders")
-    p("Files are GeoTIFF rasters with heights in meters and a NoData value of -9999. SIG's grid matches the LANDFIRE grid cell for cell, but SIG's rasters extend 50 kilometers past the Basin and these do not.")
+    p("Files are GeoTIFF rasters with heights in meters and a NoData value of -9999, or 0 for hillshade. ArcGIS metadata with each raster gives its units, method, and limits. SIG's grid matches the LANDFIRE grid cell for cell, but SIG's rasters extend 50 kilometers past the Basin and these do not.")
 
     h1("Next steps")
     bullets([
@@ -200,6 +201,7 @@ def content():
               "Murphy, M. A., Evans, J. S., and Storfer, A. (2010). Quantifying Bufo boreas connectivity in Yellowstone National Park with landscape genetics. Ecology, 91(1), 252-261.",
               "Open Forest Observatory. Individual tree detection tutorial. https://docs.openforestobservatory.org/tutorials/itd/1_detection/",
               "Popescu, S. C., and Wynne, R. H. (2004). Seeing the trees in the forest: Using lidar and multispectral data fusion with local filtering and variable window size for estimating tree height. Photogrammetric Engineering and Remote Sensing, 70(5), 589-604.",
+              "U.S. Geological Survey (2024). CA_SierraNevada_B22 project report. https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/CA_SierraNevada_B22/USGS_CA_SierraNevada_B22_Project_Report.pdf",
               "U.S. Geological Survey. 3D Elevation Program, CA_SierraNevada_B22 lidar point cloud. https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SierraNevada_B22/"]:
         p(t, "Reference")
 

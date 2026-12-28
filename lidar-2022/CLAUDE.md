@@ -12,6 +12,9 @@ Read first: `docs/LIDAR_HANDOFF.md` (state, plan, open decisions), `docs/SERVER_
 - `src/c2t/` - Python port of the cloud2trees R package (Woolsey and Tinkham, RMRS): cloud2raster, raster2trees, itd_tuning, trees_dbh (TreeMap FIA allometry), trees_type, trees_competition, trees_hmd, trees_cbh, trees_biomass, LANL TREES export. Read `docs/C2T_PORT.md` before changing a number. `c2t:` in config drives 00c. Tile subsets and TAO attribution only; not the Basin pipeline.
 - `tests/` - `python -m pytest tests -q` (about a minute, synthetic data); run it before committing changes to `src/c2t`.
 - `scripts/lidar_server.py` - the server run (check, preflight, tiles, merge, terrain, fuels, heights, basin1m, treetest, publish). GDAL only through `src/rio.py`, plus laspy and lazrs in `.pkgs`; terrain in `src/terrain.py`, canopy fuels and the LANDFIRE comparison in `src/fuels.py`, SIG's height statistics in `src/heights.py`, treetops and crowns in `src/trees.py`. Transforms points to `crs.working` per tile, so the UTM 11N delivery needs no reprojection. Ignores `run.synthetic`; use `--synthetic`. Products go to `server.out_root` on F:.
+- `scripts/write_metadata.py` - ArcGIS metadata for every published raster, from the text in `metadata.yaml`. A raster with no entry is an error.
+- `scripts/load_sde.py` - Basin-wide 1 m rasters into `sde_imagery`. Dry run by default, never overwrites. Mason runs the load; Claude never writes through an `.sde` connection. Names and owner are under `sde_load` in `config.yaml`.
+- `docs/VEGETATION_LAYERS_PLAN.md` - plan for treetops, crowns, and canopy gaps with Open Forest Observatory methods.
 - `scripts/run_lidar.py` - headless chain (`--with-chm-metrics --with-taos`). `scripts/run_c2t.py` - headless 00c. `scripts/segment_trees_lidr.R` - lidR second pass on normalized LAZ.
 - `data/`, `outputs/`, `logs/` are gitignored. `data/processed` is the resume state; delete a tile's `.npz` or `_trees.parquet` to redo it.
 

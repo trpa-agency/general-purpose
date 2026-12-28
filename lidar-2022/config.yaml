@@ -94,6 +94,20 @@ server:
   out_root: "F:/GIS/PROJECTS/ForestHealth_Intiative/LiDAR_2022"
   header_threads: 16                                # parallel header reads in preflight (network latency bound, not CPU)
 
+sde_load:
+  # scripts/load_sde.py: Basin-wide 1 m rasters into the enterprise geodatabase. Names follow the ones already there (SLOPE_LIDAR_2010).
+  database: sde_imagery
+  owner: sde                                        # existing rasters are SDE.<name>; the script refuses a login that would create DBO.<name>
+  read_connection: "F:/GIS/DB_CONNECT/Raster.sde"    # dry run only. The connection used for loading is given with --connection
+  compression: LZ77                                 # lossless, same as the rasters already there
+  grant_view_to: []                                 # database users or roles that get read access after loading
+  rasters:
+    - {source: lidar2022_chm_1m.tif, name: CanopyHeight_LiDAR_2022_1M}
+    - {source: lidar2022_dsm_1m.tif, name: DSM_LiDAR_2022_1M}
+    - {source: lidar2022_slope_1m.tif, name: Slope_LiDAR_2022_1M}
+    - {source: lidar2022_hillshade_1m.tif, name: Hillshade_LiDAR_2022_1M}
+    - {source: lidar2022_dtm_1m.tif, name: DTM_LiDAR_2022_1M, load: false, why: "SDE already has DEM_BareEarth_LiDAR_2022_1M, which matches within centimeters and has fewer gaps"}
+
 terrain:
   # scripts/lidar_server.py terrain: predictors from the 1 m DTM, averaged to res_m, on the same origin as the 30 m grid
   res_m: 10
