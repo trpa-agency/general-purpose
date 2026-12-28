@@ -38,6 +38,15 @@ def test_tile_epsg_reads_3dep_compound_wkt():
     assert rio.Transformer(6340, 26910, (240000.0, 4320000.0, 241000.0, 4321000.0)).fit_err_m < 0.001
 
 
+def test_source_tiles_first_folder_wins(tmp_path):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import lidar_server
+    a, b = tmp_path / "archive", tmp_path / "extra"; (a / "sub").mkdir(parents=True); b.mkdir()
+    for p in (a / "sub" / "t1.laz", a / "t2.laz", b / "T1.laz", b / "t3.laz", b / "t4.laz.part"):
+        p.write_bytes(b"")
+    assert lidar_server.source_tiles([a, b], "*.la[sz]") == [a / "sub" / "t1.laz", a / "t2.laz", b / "t3.laz"]
+
+
 def test_transformer_identity():
     tr = rio.Transformer(26910, 26910, (0, 0, 1, 1))
     x, y = tr.forward(np.array([1.5]), np.array([2.5]))

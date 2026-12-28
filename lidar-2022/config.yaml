@@ -20,6 +20,11 @@ crs:
 lidar:
   # 00a_las_to_chm: raw 2022 LAS/LAZ tiles -> DTM, 1 m CHM tiles, and point-based 30 m metrics.
   las_dir: "\\\\vcenter2\\GIS_DATA\\LiDAR\\2022\\LAZ"   # ~2 TB LAZ archive on the network share; walked recursively (synthetic run ignores this)
+  extra_las_dirs:                                   # more source folders, read the same way; a tile name already in las_dir is not used twice
+    - "F:/GIS/PROJECTS/ForestHealth_Intiative/LiDAR_2022/source_laz_extra"   # four tiles USGS published that the archive lacks
+  extra_tiles:                                      # scripts/fetch_extra_tiles.py downloads these to the folder above and checks the size in bytes
+    url: "https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SierraNevada_B22/CA_SierraNevada_8_2022/LAZ/USGS_LPC_CA_SierraNevada_B22_{tile}.laz"
+    bytes: {11SKD4208: 223576915, 11SKD4109: 226561195, 11SKD4152: 1953874, 11SKC4092: 97311927}
   las_glob: "*.la[sz]"
   aoi: "https://maps.trpa.org/server/rest/services/Boundaries/FeatureServer/4"   # TRPA Boundary; tiles that miss the buffered AOI are skipped (file path also ok)
   aoi_buffer_m: 500                                 # keep a ring of tiles outside the boundary so terrain windows and crowns at the edge are whole

@@ -5,6 +5,7 @@ One script, `scripts\lidar_server.py`, run one stage at a time. It reads the LAZ
 | What | Where |
 |---|---|
 | Source LAZ, about 2 TB, never written | `\\vcenter2\GIS_DATA\LiDAR\2022\LAZ` (`lidar.las_dir`) |
+| Source tiles the archive lacks | `source_laz_extra` under the products folder (`lidar.extra_las_dirs`) |
 | One staged tile per worker, deleted after use | `C:\lidar_scratch` (`lidar.local_scratch`) |
 | Resume state, 1 m tiles, logs | the clone, under `data\processed`, `outputs`, and `logs` |
 | Products | `F:\GIS\PROJECTS\ForestHealth_Intiative\LiDAR_2022` (`server.out_root`) |
@@ -70,6 +71,10 @@ Open the matching files in `data\processed\dtm_1m_tiles`, `chm_1m_tiles`, and `d
 
 `heights` reads the height-normalized LAZ on F:, so it needs `tiles` and `terrain` finished first. Time it with `heights --limit 6` before the full run. Stop `tiles` or `heights` with Ctrl+C at any time and rerun the same command; finished tiles are skipped and failed tiles are retried. Disconnecting an RDP session keeps it running, signing out does not. A scheduled task that runs while signed out does not see mapped drives, so give `server.out_root` and `lidar.normalized_dir` the UNC path behind F: in that case.
 
+## Adding source tiles later
+
+List USGS tiles in `lidar.extra_tiles` and run `& $py scripts\fetch_extra_tiles.py`, or put the LAZ in a folder listed in `lidar.extra_las_dirs`. Then run `check`, `preflight`, and every stage in step 5. `tiles` and `heights` process only the new tiles; the other stages rebuild the Basin-wide layers.
+
 ## Products
 
 - `basin_1m`: one Basin-wide 1 m GeoTIFF each for bare earth (`dtm`), surface (`dsm`), and canopy height (`chm`), identical to the tiles, plus `slope` in degrees and `hillshade` (sun from the northwest at 45 degrees) from the bare earth. All have overviews. These are the ones to share and load. Rerunning `basin1m` keeps rasters that are already current.
@@ -88,7 +93,7 @@ Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heig
 
 - Bulk density and base height are modeled from the return profile, not measured, and are not calibrated to Tahoe plots. The method is Martin-Ducup et al. (LidarForFuel); equations and sources are in `src/fuels.py`, settings in the `fuels` block of `config.yaml`. In the published test, agreement with field data was moderate in simple stands and low in complex ones.
 - Base height is searched from 2 m up so shrubs are not read as canopy. It can never be below 2 m, while LANDFIRE's median over the Basin is about 1.1 m, so expect LiDAR to read higher. `cbh_min_height_m` changes this. `fuels_30m\cbh_threshold_trial.csv` compares base height at several density thresholds; if most cells sit at 2 m, the layer reflects the setting and should not be shared.
-- The LiDAR is summer 2022. LANDFIRE has no LF2022 image service, so later disturbance shows up as a difference. LANDFIRE cover and height are class midpoints.
+- The LiDAR was flown Nov. 12, 2021 to Aug. 25, 2022. LANDFIRE has no LF2022 image service, so later disturbance shows up as a difference. LANDFIRE cover and height are class midpoints.
 - Roofs the vendor did not classify as buildings can read as canopy. Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
 - Changing a `fuels` setting only needs `fuels` and `publish` again, not the tiles. Tiles processed before this stage existed are redone the next time `tiles` runs.
 

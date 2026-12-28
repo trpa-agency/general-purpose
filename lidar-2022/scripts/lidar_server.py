@@ -64,12 +64,12 @@ def setup(synthetic: bool):
     if synthetic:
         base = Path("data/processed/_synthetic")
         st = {"out": Path("outputs/_synthetic"), "publish": Path("outputs/_synthetic/publish"),
-              "las_dir": Path("data/raw/las_2022_synthetic"), "scratch": None, "normalized": base / "laz_hag",
+              "las_dir": Path("data/raw/las_2022_synthetic"), "extra_las_dirs": [], "scratch": None, "normalized": base / "laz_hag",
               "partials": base / "point_metrics_tiles", "chm_tiles_dir": base / "chm_1m_tiles",
               "dtm_tiles_dir": base / "dtm_1m_tiles", "dsm_tiles_dir": base / "dsm_1m_tiles"}
     else:
         st = {"out": Path(cfg["paths"]["outputs"]), "publish": Path(cfg["server"]["out_root"]),
-              "las_dir": Path(L["las_dir"]), "scratch": L.get("local_scratch"), "normalized": L.get("normalized_dir"),
+              "las_dir": Path(L["las_dir"]), "extra_las_dirs": [Path(p) for p in L.get("extra_las_dirs") or []], "scratch": L.get("local_scratch"), "normalized": L.get("normalized_dir"),
               "partials": Path(L["partials_dir"]), "chm_tiles_dir": Path(L["chm_tiles_dir"]),
               "dtm_tiles_dir": Path(L["dtm_tiles_dir"]), "dsm_tiles_dir": Path(L["dsm_tiles_dir"])}
     for k in ("out", "partials", "chm_tiles_dir", "dtm_tiles_dir", "dsm_tiles_dir"):
@@ -140,6 +140,15 @@ def _free_gb(path) -> float:
     return shutil.disk_usage(p).free / 1e9 if p.exists() else float("nan")
 
 
+def source_tiles(folders, pattern):
+    """LAS/LAZ files in every source folder. When a tile name is in two folders, the first folder wins."""
+    seen, tiles = set(), []
+    for d in folders:
+        found = sorted(p for p in Path(d).rglob(pattern) if p.stem.lower() not in seen)
+        tiles += found; seen |= {p.stem.lower() for p in found}
+    return tiles
+
+
 def stage_check(cfg, st, log, args):
     """Everything that can be wrong with the machine, reported at once instead of one failure per run."""
     import importlib
@@ -155,6 +164,11 @@ def stage_check(cfg, st, log, args):
             bad.append(f"cannot read {st['las_dir']} (share not reachable for this user)")
     else:
         log.info(f"ok    source {st['las_dir']}")
+    for d in st["extra_las_dirs"]:
+        if d.exists():
+            log.info(f"ok    extra source {d}, {len(source_tiles([d], L['las_glob']))} tiles")
+        else:
+            bad.append(f"cannot read extra source {d}")
     targets = {"publish": st["publish"], "normalized LAZ": st["normalized"], "scratch": st["scratch"], "clone": ROOT}
     for name, p in targets.items():
         if not p:
@@ -185,6 +199,9 @@ def stage_preflight(cfg, st, log, args):
         write_synthetic_tiles(las_dir, log)
     if not las_dir.exists():
         raise SystemExit(f"Cannot see {las_dir}. Is the share reachable from this machine and this user?")
+    for d in st["extra_las_dirs"]:
+        if not d.exists():
+            raise SystemExit(f"Cannot see {d} (lidar.extra_las_dirs)")
 
     t0 = time.time()
     inv = lidar.drive_inventory(las_dir)
@@ -193,7 +210,7 @@ def stage_preflight(cfg, st, log, args):
     for ext, r in inv.groupby("ext")[["files", "gb"]].sum().sort_values("gb", ascending=False).head(8).iterrows():
         log.info(f"    {ext or '(none)':8s} {int(r['files']):>7,} files {r['gb']:>9,.1f} GB")
 
-    tiles = sorted(las_dir.rglob(L["las_glob"]))
+    tiles = source_tiles([las_dir, *st["extra_las_dirs"]], L["las_glob"])
     log.info(f"{len(tiles):,} LAS/LAZ files; reading headers with {cfg['server']['header_threads']} threads")
     t0 = time.time()
     n_thr = int(cfg["server"]["header_threads"])
