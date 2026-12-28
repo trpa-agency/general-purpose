@@ -12,7 +12,7 @@ Build two feature classes now: **treetops** and **tree crowns**, with OFO's publ
 |---|---|---|---|
 | `TreeTops_LiDAR_2022` | Points, roughly 10 million | A cell is a treetop when nothing taller lies within a search circle that widens with height: radius = 0.0325 x height + 0.25 m, 5 m minimum height, 0.5 m smoothing | OFO defaults |
 | `TreeCrowns_LiDAR_2022` | Polygons, one per treetop | Each top grows downhill until it meets a neighbor or drops under 5 m (watershed) | OFO |
-| `CanopyGaps_LiDAR_2022` | Polygons | Areas with canopy under 2 m, at least 12 m wide everywhere and at least 0.1 acre, leaving out water, roads, and buildings | Ours. OFO does not publish a gap method; all three cutoffs are starting points to review. The width rule was added in the build: at 40 percent cover the spaces between trees connect, and most of the Basin would be one gap |
+| `CanopyGaps_LiDAR_2022` | Polygons | Areas with canopy under 2 m, at least 12 m wide everywhere and at least 0.1 acre, leaving out water, roads, and buildings | Ours. OFO does not publish a gap method; all three cutoffs are starting points to review. The width rule was added in the build because spaces between trees connect. Checked Dec. 28 on four real 2 km windows (15, 30, 45, and 60 percent cover): the largest opening held 100, 98, 45, and 46 percent of the gap area without the rule, and 53, 45, 39, and 10 percent at 12 m, with a median gap near 0.2 acre |
 
 Fields on treetops and crowns: `tree_id`, `height_m`, `crown_m2`, `crown_diam_m`, `elev_m`, and `on_building` (the top falls on a building TRPA mapped in 2019, so it is often a roof).
 

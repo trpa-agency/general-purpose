@@ -72,7 +72,7 @@ def content():
     h1("Summary")
     p("TRPA processed the 2022 U.S. Geological Survey (USGS) airborne LiDAR into a consistent set of maps of forest structure and terrain for the Lake Tahoe Basin. The set includes 1-meter surfaces for detailed mapping, 30-meter forest and terrain layers for analysis, and a package on the grid used by Spatial Informatics Group (SIG) for wildfire modeling.")
     bullets([
-        "**Coverage is nearly complete.** The data cover 96.6 percent of the land inside the TRPA boundary, or about 198,000 acres. Most of the gap is along the northeast and east edges, which are not in the USGS delivery for the Basin. Four tiles that USGS did publish are missing from the TRPA archive and can still be added.",
+        "**Coverage is nearly complete.** The data cover 96.8 percent of the land inside the TRPA boundary, or about 198,400 acres. Most of the gap is along the northeast and east edges, which are not in the USGS delivery for the Basin.",
         "**Half of the land with data has canopy cover above about 43 percent.** Where cover is at least 10 percent, 71 percent of the area has a canopy height of 20 meters (66 feet) or more.",
         "**LiDAR shows more and taller canopy than LANDFIRE.** Where both sources map forest, LiDAR cover averages 8 percentage points higher and canopy height averages 2.8 meters higher. The two sources agree on what is forest in 77 percent of cells.",
         "**Canopy base height is not usable.** No reasonable setting gave a believable result, so TRPA recommends leaving it out of all deliveries. Canopy bulk density is experimental.",
@@ -89,12 +89,12 @@ def content():
            ["Tested ground elevation accuracy", "5.0 centimeters RMSE in open areas; 24.7 centimeters at the 95th percentile under vegetation"],
            ["Elevation reference", "NAVD88 heights in meters, GEOID18"],
            ["Original map projection", "NAD83(2011) UTM zones 10 North and 11 North"],
-           ["Tiles used", "1,639 of 17,460 in the archive touch the Basin and a 500-meter buffer; 156.5 gigabytes and 33 billion points"],
-           ["Tiles with land results", "1,148; the other 491 have too few ground points to process, mostly because they are open lake"],
+           ["Tiles used", "1,643 that touch the Basin and a 500-meter buffer: 1,639 from the TRPA archive and 4 downloaded from USGS; 157.1 gigabytes and 33 billion points"],
+           ["Tiles with land results", "1,152; the other 491 have too few ground points to process, mostly because they are open lake"],
            ["Point density", "Median of 21.8 points per square meter across the selected tiles"]],
           [2700, 6660], "Table 1. Source data")
     p("USGS gives one date range for each work unit. The flight date for any single location is not known from the files reviewed, and it matters: the range spans winter and summer, so deciduous trees may be bare in some areas.")
-    image("f_extent.png", 2.35, "Shaded relief map of the ground surface around Lake Tahoe with the TRPA boundary, showing gaps along the northeast and east edges and two missing tiles south of the lake", "Figure 1. The 2022 ground surface and the TRPA boundary. White areas inside the boundary have no data: the northeast and east edges, two adjoining missing tiles south of the lake, and smaller lakes.")
+    image("f_extent.png", 2.35, "Shaded relief map of the ground surface around Lake Tahoe with the TRPA boundary, showing gaps along the northeast and east edges", "Figure 1. The 2022 ground surface and the TRPA boundary. White areas inside the boundary have no data: the northeast and east edges, and smaller lakes.")
 
     h1("Methods")
     h2("From points to surfaces")
@@ -120,31 +120,38 @@ def content():
     p("Terrain layers describe slope, aspect, heat load, and position on the slope at 10 and 30 meters. Heat load follows McCune and Keon (2002) and estimates how warm a site is from its slope, aspect, and latitude. Slope position follows Murphy, Evans, and Storfer (2010) and compares each cell with its surroundings at several distances. The published code for slope position appears to contain a misplaced parenthesis, so two versions were made: one with each distance weighted equally and one that reproduces the code. SIG needs to confirm which one its model expects.")
     h2("Canopy fuels")
     p("Canopy bulk density and base height were estimated from the vertical pattern of returns with the method of Martin-Ducup and others (2025). The method converts the share of pulses stopped in each 1-meter layer into leaf area, then into fuel mass. Leaf values are based on western conifers in Berner and Law (2016). These are modeled estimates, not measurements, and they are not calibrated to Tahoe forests.")
+    h2("Trees, crowns, and canopy gaps")
+    p("TRPA is using the same points to map individual treetops, tree crowns, and canopy gaps across the Basin. These layers are preliminary until they are compared with trees measured in the field.")
+    bullets([
+        "**Treetops.** A canopy height surface was made at 0.5 meters and lightly smoothed. A cell is a treetop when nothing taller lies within a circle around it. The circle grows with tree height, using the settings published by the Open Forest Observatory (OFO) for trees 5 meters and taller.",
+        "**Crowns.** Each crown grows down from its treetop until it meets a neighbor or drops below 5 meters.",
+        "**Canopy gaps.** Openings where the canopy is under 2 meters, at least 12 meters wide, and at least 0.1 acre, leaving out mapped water, roads, and buildings. These cutoffs are TRPA starting points, not a published standard. The width rule matters because spaces between trees connect. On four test areas of about 990 acres, the largest opening held 45 to 100 percent of the gap area without the rule and 10 to 53 percent with it.",
+    ])
     h2("Quality checks")
     bullets([
         "The processing code has automated tests that run on made-up data with known answers.",
-        "Cover and understory share were calculated twice by separate steps. Median cover was 38.9 percent in one and 40.2 percent in the other, which skips cells with few returns. Median understory share was 0.21 in both.",
+        "Cover and understory share were calculated twice by separate steps. Median cover was about 39 percent in one and 40 percent in the other, which skips cells with few returns. Median understory share was 0.21 in both.",
         ELEV_BULLET,
     ])
 
     h1("Results")
     p("Basin figures in this section cover land inside the TRPA boundary, leaving out Lake Tahoe. Smaller lakes are included and count as having no canopy.")
     h2("Coverage")
-    p("Of 204,948 acres of land, 198,041 acres (96.6 percent) have results and 6,907 acres do not. About 410 acres of the gap fall in four tiles that USGS published but the TRPA archive does not hold: 11SKD4208, 11SKD4109, 11SKD4152, and 11SKC4092. The first two make the square gap south of the lake in Figure 1. The larger tiles along the northeast and east edges were not found in either USGS work unit, so other data would be needed there, such as the 2010 LiDAR.")
+    p("Of 204,948 acres of land, 198,388 acres (96.8 percent) have results and 6,561 acres do not. Nearly all of the gap is along the northeast and east edges. Those tiles were not found in either USGS work unit, so other data would be needed there, such as the 2010 LiDAR. Four tiles that USGS published were missing from the TRPA archive and were downloaded for this work: 11SKD4208, 11SKD4109, 11SKD4152, and 11SKC4092. They added 347 acres of land, most of it just south of the lake, and should be copied into the archive.")
     h2("Canopy cover and height")
     p("Median canopy cover is 43 percent. Cover is at least 40 percent on 54 percent of the land and below 10 percent on 13 percent.")
     table([["Canopy cover", "Acres", "Share of land with data"],
-           ["Under 10 percent", "26,547", "13.4%"], ["10 to 25 percent", "26,572", "13.4%"], ["25 to 40 percent", "37,997", "19.2%"],
-           ["40 to 60 percent", "61,603", "31.1%"], ["60 percent or more", "45,322", "22.9%"]], [3600, 2400, 3360], "Table 2. Canopy cover above 2 meters")
+           ["Under 10 percent", "26,576", "13.4%"], ["10 to 25 percent", "26,595", "13.4%"], ["25 to 40 percent", "38,039", "19.2%"],
+           ["40 to 60 percent", "61,727", "31.1%"], ["60 percent or more", "45,450", "22.9%"]], [3600, 2400, 3360], "Table 2. Canopy cover above 2 meters")
     image("f_maps.png", 6.0, "Two maps of the Lake Tahoe Basin: canopy cover, highest on the west shore, and canopy height, tallest on the west shore and lowest in Desolation Wilderness", "Figure 3. Canopy cover and canopy height at 30 meters. Both are lowest in the high granite country southwest of the lake.")
-    p("Height was summarized on the 171,494 acres with at least 10 percent cover. Just over half has a canopy height of 20 to 30 meters. About 1 percent, or 1,598 acres, is taller than 40 meters (131 feet).")
+    p("Height was summarized on the 171,811 acres with at least 10 percent cover. Just over half has a canopy height of 20 to 30 meters. About 1 percent, or 1,598 acres, is taller than 40 meters (131 feet).")
     image("f_height.png", 5.4, "Bar chart of canopy height: under 10 meters 4 percent, 10 to 20 meters 25 percent, 20 to 30 meters 53 percent, 30 to 40 meters 17 percent, over 40 meters 1 percent", "Figure 4. Canopy height where canopy cover is at least 10 percent.")
     h2("Comparison with LANDFIRE")
     p("LANDFIRE is the national fuels dataset SIG uses for canopy fuels. The comparison below uses LANDFIRE 2025. Results against LANDFIRE 2023 are nearly the same. It covers every cell with data, including the 500-meter buffer.")
     table([["Layer", "LiDAR average", "LANDFIRE average", "Average difference", "Typical size of difference"],
-           ["Canopy cover (%)", "49.3", "41.5", "+7.8", "14.3"], ["Canopy height (m)", "24.3", "21.5", "+2.8", "6.3"],
+           ["Canopy cover (%)", "49.4", "41.5", "+7.8", "14.3"], ["Canopy height (m)", "24.3", "21.5", "+2.8", "6.3"],
            ["Canopy bulk density (kg/m³)", "0.053", "0.076", "-0.023", "0.031"]], [2760, 1500, 1700, 1700, 1700],
-          "Table 3. LiDAR and LANDFIRE 2025 where both map forest (688,595 cells)")
+          "Table 3. LiDAR and LANDFIRE 2025 where both map forest (689,905 cells)")
     p("LiDAR classes 83 percent of cells as forest, using LANDFIRE's rule of 10 percent cover, while LANDFIRE classes 66 percent. The averages are close, but individual cells often are not: the typical cover difference is 14 percentage points in either direction. LANDFIRE is suited to landscape-scale work, and LiDAR is the better guide to a particular stand in 2022. The LANDFIRE version is also newer than the survey, so some differences may be real change.")
     image("f_landfire.png", 5.6, "Two histograms of LiDAR minus LANDFIRE. Cover differences center near plus 8 points and height differences near plus 3 meters, both with wide spread", "Figure 5. LiDAR minus LANDFIRE 2025, by cell. Values past each end are grouped into the last bar.")
     h2("Canopy base height")
@@ -154,12 +161,12 @@ def content():
           [2100, 2520, 2100, 2640], "Table 4. Canopy base height at four cutoffs")
     p("**Recommendation: do not publish or share this layer.** SIG already uses LANDFIRE for base height, so its work is not affected.")
     h2("Tree detection, preliminary")
-    p("TRPA also plans a map of individual treetops and crowns, known as tree approximate objects. Two sets of rules were compared on six tiles averaging 220 acres: the existing TRPA settings and the defaults published by the Open Forest Observatory (OFO), which build on Popescu and Wynne (2004).")
+    p("Before mapping treetops and crowns across the Basin, TRPA compared two sets of rules on six tiles averaging 220 acres: the existing TRPA settings and the OFO defaults, which build on Popescu and Wynne (2004).")
     table([["Measure", "TRPA, 1 m", "TRPA, 0.5 m", "OFO, 1 m", "OFO, 0.5 m"],
            ["Treetops per acre, 5 m and taller", "26", "28", "54", "56"], ["Treetops per acre, 20 m and taller", "14", "15", "25", "24"],
            ["Median crown diameter (m)", "7.0", "6.2", "5.5", "5.1"], ["Tall tops within 2 m of another", "0%", "0%", "10%", "2%"]],
           [3160, 1450, 1450, 1650, 1650], "Table 5. Tree detection on six test tiles")
-    p("The rules matter much more than the cell size. The OFO rules find about twice as many trees, and at 0.5 meters they rarely place two tops on one crown. This makes them the leading option, but the counts do not show which is right. That takes field-measured trees. Every method will miss small trees under the canopy, so treetop counts should not be reported as trees per acre.")
+    p("The rules matter much more than the cell size. The OFO rules find about twice as many trees, and at 0.5 meters they rarely place two tops on one crown. TRPA chose the OFO rules at 0.5 meters for this reason, but the counts do not show which is right. That takes field-measured trees. Every method will miss small trees under the canopy, so treetop counts should not be reported as trees per acre. Basin-wide results will be added to this report when processing is finished.")
 
     h1("Accuracy and limits")
     bullets([
@@ -180,15 +187,15 @@ def content():
            ["sig_package", "Height statistics and terrain on the LANDFIRE grid", "30 m, Albers", "Deliver to SIG"],
            ["fuels_30m", "Cover, height, bulk density, fuel load, and base height", "30 m, UTM 10N", "Internal; do not share base height"],
            ["fuels_landfire_grid", "Fuels in LANDFIRE units and difference maps", "30 m, Albers", "Internal; do not share base height"],
-           ["LAZ_HAG", "Point clouds with height above ground", "Points", "Internal; future tree mapping"]],
+           ["LAZ_HAG", "Point clouds with height above ground", "Points", "Internal; source for tree mapping"],
+           ["source_laz_extra", "The four tiles downloaded from USGS", "Points", "Copy into the LiDAR archive"]],
           [1960, 3500, 1500, 2400], "Table 6. Product folders")
     p("Files are GeoTIFF rasters with heights in meters and a NoData value of -9999, or 0 for hillshade. ArcGIS metadata with each raster gives its units, method, and limits. SIG's grid matches the LANDFIRE grid cell for cell, but SIG's rasters extend 50 kilometers past the Basin and these do not.")
 
     h1("Next steps")
     bullets([
-        "Add the four missing tiles and rerun the affected steps. Basin figures in this report will change slightly.",
-        "Compare cover, height, and tree detection with field plots measured between about 2020 and 2024.",
-        "Choose a tree detection method and map treetops, crowns, large trees, and canopy gaps across the Basin.",
+        "Finish the Basin-wide treetop, crown, and canopy gap layers and add their results to this report.",
+        "Compare cover, height, and treetops with field plots measured between about 2020 and 2024.",
         "Confirm with SIG which slope position version to use, whether height statistics should include low returns, and which heat load measure its model expects.",
         "Decide how to fill the northeast and east gap.",
         "Deliver the final files through Box, then load the recommended layers to SDE.",
