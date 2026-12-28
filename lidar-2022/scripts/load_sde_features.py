@@ -22,6 +22,13 @@ os.chdir(ROOT)
 from src.io import load_config, get_logger
 
 
+def names_taken(names: list, execute) -> dict:
+    """{NAME: owner.name} for the names already used in the database. One query, because listing a large geodatabase takes many minutes."""
+    got = execute("select schema_name(schema_id) + '.' + name from sys.objects where type in ('U', 'V') and upper(name) in (" + ", ".join(f"'{n.upper()}'" for n in names) + ")")
+    found = [got] if isinstance(got, str) else [r[0] for r in got] if isinstance(got, list) else []
+    return {f.split(".")[-1].upper(): f for f in found}
+
+
 def numbers(path: str) -> dict:
     """What must be the same after loading: count, shape type, coordinate system, and the total of every number column."""
     import arcpy
@@ -69,8 +76,10 @@ def main(argv=None):
     from load_sde import check_target
     M = load_config("metadata.yaml"); t, problems = check_target(conn, S, log, "feature classes"); local = t["database"] is None
     made = {name: (str(path), when) for name, path, when in wm.published_layers(M, pub, "vegetation")}
-    arcpy.env.workspace = conn
-    taken = {f.split(".")[-1].upper(): f for ds in ["", *(arcpy.ListDatasets("", "Feature") or [])] for f in arcpy.ListFeatureClasses("", "", ds) or []}
+    if local:
+        taken = {n.upper(): n for n in S["features"] if arcpy.Exists(f"{conn}\\{n}")}
+    else:
+        taken = names_taken(S["features"], arcpy.ArcSDESQLExecute(conn).execute)
     jobs = []
     for name in S["features"]:
         if args.only and name.lower() not in {o.lower() for o in args.only}:
