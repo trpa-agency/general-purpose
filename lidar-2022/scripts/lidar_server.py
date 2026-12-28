@@ -12,6 +12,7 @@ Run from the lidar-2022 folder of the server's clone, with the Python that has l
     python scripts\\lidar_server.py fuels                canopy fuels for fire modeling, and a comparison to LANDFIRE
     python scripts\\lidar_server.py heights              height statistics and 30 m terrain on our grid and SIG's
     python scripts\\lidar_server.py basin1m              Basin-wide 1 m DTM, DSM, CHM, slope, and hillshade
+    python scripts\\lidar_server.py structure1m          1 m canopy cover and understory share from the points; resumable
     python scripts\\lidar_server.py treetest             compare treetop and crown methods on six tiles (not part of all)
     python scripts\\lidar_server.py trees                treetops and crowns for the whole Basin; resumable
     python scripts\\lidar_server.py gaps                 canopy openings from the 1 m canopy height
@@ -614,6 +615,30 @@ def stage_basin1m(cfg, st, log, args):
         log.info(f"{f.name}: {w:,} x {h:,} cells, {f.stat().st_size / 1e9:.1f} GB, mean {mean:.1f}{unit}, smoothed range {lo:.1f} to {hi:.1f}{unit}, {(time.time() - t0) / 60:.1f} min")
 
 
+def stage_structure1m(cfg, st, log, args):
+    """Canopy cover above 2 m and 5 m, and understory share, for every 1 m cell. Made per tile from the height-normalized LAZ, then joined."""
+    from src import structure
+    L = cfg["lidar"]; nod = L["nodata"]; epsg = rio.epsg_of(cfg["crs"]["working"]); d = Path(st["partials"]).parent / "structure_1m"; out = st["out"] / "basin_1m"
+    workers = args.workers or (2 if st["synthetic"] else min(int(cfg["structure_1m"]["workers"]), max(os.cpu_count() - 1, 1)))
+    jobs = [{"id": r.stem, "laz": r.hag, "native": (r.xmin, r.ymin, r.xmax, r.ymax), "epsg_src": int(r.epsg), "epsg": epsg, "chm": str(Path(st["chm_tiles_dir"]) / f"{r.stem}_chm1m.tif"),
+             "max_hag": L["max_hag_m"], "band": tuple(L["mid_canopy_band_m"]), "min_returns": cfg["structure_1m"]["min_returns"], "nodata": nod,
+             "out": {k: str(d / k / f"{r.stem}.tif") for k in structure.SHARES}} for r in _hag_tiles(st, args).itertuples()]
+    _pool(structure.tile_structure, jobs, workers, log, "structure tiles")
+    if args.limit or args.tiles:
+        log.info(f"Trial on part of the Basin; the tiles are in {d}. The Basin-wide rasters are written on the full run"); return
+    grid = load_grid(st); x0, y1, g, nrow, ncol = grid; bounds = (x0, y1 - nrow * g, x0 + ncol * g, y1)
+    for k in structure.SHARES:
+        t0 = time.time(); src = [j["out"][k] for j in jobs]; f = out / f"lidar2022_{k}_1m.tif"
+        if f.exists() and f.stat().st_mtime >= max(os.path.getmtime(p) for p in src):
+            log.info(f"{f.name}: already built"); continue
+        w, h, _, _, mean = rio.mosaic_cog(src, f, nod)
+        log.info(f"{f.name}: {w:,} x {h:,} cells, {f.stat().st_size / 1e9:.1f} GB, mean {mean:.1f} percent, {(time.time() - t0) / 60:.1f} min")
+    big = st["out"] / "metrics_30m" / METRIC_NAMES["cover"]
+    if big.exists():
+        tmp = rio.warp(out / "lidar2022_cover_1m.tif", d / "cover_mean_30m.tif", epsg, g, bounds, "average", nod); a, b = rio.read_tif(tmp)[0], rio.read_tif(big)[0]
+        ok = (a != nod) & (b != nod); v = (b - a)[ok]; q = np.percentile(v, [10, 50, 90])
+        log.info(f"30 m cover minus the average of its 1 m cells, {ok.sum():,} cells: mean {v.mean():+.1f} points, p10 {q[0]:+.1f}, median {q[1]:+.1f}, p90 {q[2]:+.1f}")
+
 def stage_treetest(cfg, st, log, args):
     """Treetop and crown methods side by side on a few tiles, for picking one before a Basin-wide run."""
     from multiprocessing import get_context
@@ -799,7 +824,7 @@ def stage_publish(cfg, st, log, args):
 
 
 STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain,
-          "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "treetest": stage_treetest,
+          "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "structure1m": stage_structure1m, "treetest": stage_treetest,
           "trees": stage_trees, "gaps": stage_gaps, "vegetation": stage_vegetation, "publish": stage_publish}
 
 

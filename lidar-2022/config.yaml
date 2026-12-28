@@ -104,6 +104,12 @@ vegetation:
   geodatabase: Vegetation_LiDAR_2022.gdb
   names: {tops: TreeTops_LiDAR_2022, crowns: TreeCrowns_LiDAR_2022, gaps: CanopyGaps_LiDAR_2022}
 
+structure_1m:
+  # scripts/lidar_server.py structure1m: canopy cover and understory share for each 1 m cell. Same definitions as metrics_30m; see src/structure.py.
+  # After changing min_returns, delete data/processed/structure_1m so the tiles are made again.
+  workers: 6                           # reads the height-normalized LAZ in pieces; never more than the machine's processors less one
+  min_returns: 3                       # a cell with fewer returns to divide by is NoData
+
 run:
   synthetic: true        # notebooks only: true = four small fake tiles. scripts/lidar_server.py ignores this and uses --synthetic
 
@@ -125,6 +131,9 @@ sde_load:
     - {source: lidar2022_dsm_1m.tif, name: DSM_LiDAR_2022_1M}
     - {source: lidar2022_slope_1m.tif, name: Slope_LiDAR_2022_1M}
     - {source: lidar2022_hillshade_1m.tif, name: Hillshade_LiDAR_2022_1M}
+    - {source: lidar2022_cover_1m.tif, name: CanopyCover2m_LiDAR_2022_1M}
+    - {source: lidar2022_cover5m_1m.tif, name: CanopyCover5m_LiDAR_2022_1M}
+    - {source: lidar2022_midcanopy_1m.tif, name: UnderstoryShare_LiDAR_2022_1M}
     - {source: lidar2022_dtm_1m.tif, name: DTM_LiDAR_2022_1M, load: false, why: "SDE already has DEM_BareEarth_LiDAR_2022_1M, which matches within centimeters and has fewer gaps"}
 
 sde_load_features:

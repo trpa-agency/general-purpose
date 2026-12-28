@@ -72,7 +72,7 @@ def same_cells(src: str, dst: str, blocks: int = 24, size: int = 256, seed: int 
     import arcpy
     f = facts(src); rng = np.random.default_rng(seed); n = bad = tries = done = 0
     src, dst = arcpy.Raster(src), arcpy.Raster(dst)      # open each once; reading by path reopens it for every block
-    bottom = f["top"] - f["rows"] * f["cell"]; w, h = min(size, f["columns"]), min(size, f["rows"]); nod = -32768 if f["type"].startswith("F") else 0
+    bottom = f["top"] - f["rows"] * f["cell"]; w, h = min(size, f["columns"]), min(size, f["rows"]); nod = 0 if f["type"] == "U8" else -32768      # 0 is a real value in every raster but the hillshade
     while done < blocks and tries < blocks * 15:         # blocks with no data in the source do not count
         tries += 1
         c, r = int(rng.integers(0, f["columns"] - w + 1)), int(rng.integers(0, f["rows"] - h + 1))
@@ -130,7 +130,7 @@ def main(argv=None):
             problems.append(f"{p} is missing"); continue
         wm.describe(M, "basin_1m", p.stem)                # stops here if the raster has no metadata text
         if not args.source and newest.exists() and p.stat().st_mtime < newest.stat().st_mtime:
-            problems.append(f"{p.name} is older than the last tile run; run basin1m and publish first")
+            problems.append(f"{p.name} is older than the last tile run; run basin1m, structure1m, and publish first")
         f = facts(str(p)); gb = p.stat().st_size / 1e9; need += gb
         log.info(f"ready {r['source']} -> {name}: {f['columns']:,} x {f['rows']:,} cells, {f['type']}, EPSG {f['epsg']}, {gb:.1f} GB, made {dt.datetime.fromtimestamp(p.stat().st_mtime):%b %d %H:%M}"
                  + (f" (name exists as {taken[name.upper()]})" if name.upper() in taken else ""))

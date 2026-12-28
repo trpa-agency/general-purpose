@@ -246,7 +246,7 @@ def warp(src, dst, epsg, res, bounds, resample="average", nodata=-9999.0):
     """Resample a raster or VRT onto a grid aligned to `bounds` (xmin, ymin, xmax, ymax) at `res`."""
     Path(dst).parent.mkdir(parents=True, exist_ok=True)
     gdal.Warp(str(dst), str(src), dstSRS=f"EPSG:{int(epsg)}", xRes=res, yRes=res, outputBounds=bounds,
-              resampleAlg=resample, dstNodata=nodata, creationOptions=GTIFF_OPTS, multithread=True)
+              resampleAlg=resample, dstNodata=nodata, outputType=gdal.GDT_Float32, creationOptions=GTIFF_OPTS, multithread=True)
     return Path(dst)
 
 

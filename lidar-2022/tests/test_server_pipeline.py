@@ -131,6 +131,11 @@ def test_full_synthetic_chain():
     assert epsg == 26910 and sl.shape == dem.shape and ok.sum() > 1e5 and np.abs(sl[ok] - want[ok]).max() < 0.05
     hs, _, _, hn = rio.read_tif(pub / "basin_1m" / "lidar2022_hillshade_1m.tif")
     assert hn == 0 and hs.shape == dem.shape and hs.max() <= 255 and (hs[ok] > 0).all() and not list((out / "basin_1m").glob("*.raw*"))
+    chm, corner, _, bn = rio.read_tif(pub / "basin_1m" / "lidar2022_chm_1m.tif"); lay = {}
+    for k in ("cover", "cover5m", "midcanopy"):                                # 1 m structure: same cells as the canopy height, whole percents
+        a, at, epsg, nod = rio.read_tif(pub / "basin_1m" / f"lidar2022_{k}_1m.tif"); v = a[a != nod]; lay[k] = np.where(a == nod, np.nan, a)
+        assert epsg == 26910 and a.shape == chm.shape and at == corner and v.size > 1e4 and v.min() >= 0 and v.max() <= 100 and (v == np.rint(v)).all() and not (chm[a != nod] == bn).any()
+    ok = np.isfinite(lay["cover"]); assert (lay["cover5m"][ok] <= lay["cover"][ok]).all() and ((lay["cover"] > 0) == (chm > 2))[ok].mean() > 0.995       # canopy where the tallest return is canopy
     for f in lidar_server.METRIC_NAMES.values():
         assert (pub / "metrics_30m" / f).exists()
     for k in ("slope_deg", "northness", "eastness", "hli", "tpi_150m"):

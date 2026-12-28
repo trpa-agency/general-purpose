@@ -87,6 +87,19 @@ foreach ($stage in "trees","gaps","vegetation","publish") { & $py scripts\lidar_
 
 A tree belongs to the block its top falls in, and every block sees 25 m of canopy past its edge, so the result is the same as one Basin-wide run. Boundary, building, and water polygons are fetched once into `data\processed\vegetation`; delete a file there to fetch it again.
 
+## 5c. Forest structure at 1 m
+
+Needs `tiles`, `merge`, and `basin1m` finished. Try six tiles, then run it all:
+
+```powershell
+& $py scripts\lidar_server.py structure1m --limit 6
+foreach ($stage in "structure1m","publish") { & $py scripts\lidar_server.py $stage; if ($LASTEXITCODE) { "STOPPED at $stage"; break } }
+```
+
+Writes `lidar2022_cover_1m`, `lidar2022_cover5m_1m`, and `lidar2022_midcanopy_1m` to `basin_1m`, in whole percents, on the same cells as the canopy height. It reads every height-normalized tile on F:, like `heights`, so run it when `trees` is done, not beside it. Stop it with Ctrl+C at any time; finished tiles are kept. The last log line compares the 30 m cover with the average of its 1 m cells. Expect the 30 m layer to be a few points higher, because crowns catch more pulses than open ground.
+
+Height at 1 m is the canopy height raster. The fuel layers and height statistics stay at 30 m, because one square meter does not hold enough returns for them.
+
 ## 6. Metadata
 
 After `publish` finishes:
@@ -96,7 +109,7 @@ After `publish` finishes:
 & $py scripts\write_metadata.py
 ```
 
-The dry run lists every layer, 101 rasters and 3 feature classes, and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every layer on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
+The dry run lists every layer, 104 rasters and 3 feature classes, and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every layer on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
 
 ## 7. Load the 1 m rasters to sde_imagery
 
@@ -111,7 +124,7 @@ This is a dry run: it checks the files, the database, the login, and the free sp
 & $py scripts\load_sde.py --connection C:\path\to\your_sde_imagery.sde --load
 ```
 
-It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, top surface, slope, and hillshade. The bare earth is left out because `SDE.DEM_BareEarth_LiDAR_2022_1M` already matches it. Each raster is copied with pyramids and statistics, compared with its source cell by cell in 24 random blocks, and given its metadata. The script never overwrites or deletes: a name that is taken by a different raster is reported and left alone. Rerun the same command after a failure.
+It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, top surface, slope, hillshade, canopy cover above 2 m and 5 m, and understory share. The bare earth is left out because `SDE.DEM_BareEarth_LiDAR_2022_1M` already matches it. Each raster is copied with pyramids and statistics, compared with its source cell by cell in 24 random blocks, and given its metadata. The script never overwrites or deletes: a name that is taken by a different raster is reported and left alone. Rerun the same command after a failure.
 
 ## 8. Load the feature classes to sde
 
@@ -128,7 +141,7 @@ List USGS tiles in `lidar.extra_tiles` and run `& $py scripts\fetch_extra_tiles.
 
 ## Products
 
-- `basin_1m`: one Basin-wide 1 m GeoTIFF each for bare earth (`dtm`), surface (`dsm`), and canopy height (`chm`), identical to the tiles, plus `slope` in degrees and `hillshade` (sun from the northwest at 45 degrees) from the bare earth. All have overviews. These are the ones to share and load. Rerunning `basin1m` keeps rasters that are already current.
+- `basin_1m`: one Basin-wide 1 m GeoTIFF each for bare earth (`dtm`), surface (`dsm`), and canopy height (`chm`), identical to the tiles, plus `slope` in degrees and `hillshade` (sun from the northwest at 45 degrees) from the bare earth, and canopy cover above 2 m (`cover`) and 5 m (`cover5m`) and understory share (`midcanopy`) in percent. All have overviews. These are the ones to share and load. Rerunning `basin1m` keeps rasters that are already current.
 - `dtm_1m_tiles`, `dsm_1m_tiles`, `chm_1m_tiles`: 1 m tiles, each with a VRT to add to Pro. The DTM is NoData more than 10 m from a ground point, which leaves open water empty.
 - `metrics_30m`: cover above 2 m and 5 m, p95 height, mid-canopy fraction, return and ground density, solid fraction.
 - `terrain_10m`: elevation, slope, aspect, northness, eastness, heat load index, topographic position at 150 m and 500 m, and distance to water.

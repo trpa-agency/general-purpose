@@ -105,6 +105,7 @@ def content():
         "**Top surface.** The highest first return in each 1-meter cell, including buildings.",
         "**Canopy height.** The highest first return above ground in each 1-meter cell, leaving out points classified as buildings, water, and bridges, with small pits filled.",
         "**Slope and hillshade.** Calculated from the 1-meter ground surface.",
+        "**Canopy cover and understory share.** The 30-meter measures described below, counted in each square meter. They show single crowns and openings. Averages of the 1-meter cells do not match the 30-meter layers, because crowns catch more laser pulses than open ground. On one test tile, 30-meter cover was 4 points higher.",
     ], 2)
     image("f_detail.png", 6.3, "Three views of the same 600-meter square: smooth ground surface, bumpy top surface with trees, and canopy height colored from zero to 40 meters", "Figure 2. The same 600-meter square in three 1-meter products. Height above ground is what turns the first two into a map of trees.")
     h2("Forest structure at 30 meters")
@@ -180,7 +181,7 @@ def content():
 
     h1("Products and recommended use")
     table([["Folder", "Contents", "Grid", "Recommended use"],
-           ["basin_1m", "Ground surface, top surface, canopy height, slope, and hillshade", "1 m, UTM 10N", "Share; load all but the ground surface to SDE, which already has a matching one"],
+           ["basin_1m", "Ground surface, top surface, canopy height, slope, hillshade, canopy cover, and understory share", "1 m, UTM 10N", "Share; load all but the ground surface to SDE, which already has a matching one"],
            ["metrics_30m", "Cover, height, understory share, and density", "30 m, UTM 10N", "Share; load cover, height, and understory share"],
            ["height_stats_30m", "Height statistics and terrain", "30 m, UTM 10N", "Share; load the gt2 layers on request"],
            ["terrain_10m", "Elevation, slope, aspect, heat load, slope position, and distance to water", "10 m, UTM 10N", "Share"],
@@ -217,6 +218,7 @@ def content():
     table([["Layer", "Meaning", "Units"],
            ["chm_1m", "Canopy height", "Meters"], ["dtm_1m", "Ground surface elevation", "Meters, NAVD88"], ["dsm_1m", "Top surface elevation, including buildings", "Meters, NAVD88"],
            ["slope_1m, hillshade_1m", "Slope and shaded relief of the ground", "Degrees; 0 to 255"],
+           ["cover_1m, cover5m_1m", "First returns above 2 meters, and above 5 meters, in each square meter", "Percent"], ["midcanopy_1m", "Returns from 2 to 8 meters over returns above 0.5 meters, in each square meter", "Percent"],
            ["cover_30m, cover5m_30m", "First returns above 2 meters, and above 5 meters", "Percent"], ["p95_30m", "95th percentile height of returns above 2 meters", "Meters"],
            ["midcanopy_30m, understory_frac_2_8m", "Returns from 2 to 8 meters over returns above 0.5 meters", "Share, 0 to 1"],
            ["solid_frac_30m", "First returns above 2 meters that were the only return; near 1 suggests a roof or rock", "Share, 0 to 1"],
