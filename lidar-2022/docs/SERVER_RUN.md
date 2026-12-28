@@ -71,6 +71,22 @@ Open the matching files in `data\processed\dtm_1m_tiles`, `chm_1m_tiles`, and `d
 
 `heights` reads the height-normalized LAZ on F:, so it needs `tiles` and `terrain` finished first. Time it with `heights --limit 6` before the full run. Stop `tiles` or `heights` with Ctrl+C at any time and rerun the same command; finished tiles are skipped and failed tiles are retried. Disconnecting an RDP session keeps it running, signing out does not. A scheduled task that runs while signed out does not see mapped drives, so give `server.out_root` and `lidar.normalized_dir` the UNC path behind F: in that case.
 
+## 5b. Trees, crowns, and canopy gaps
+
+Needs `tiles` and `basin1m` finished. Try a few tiles first, then run it all:
+
+```powershell
+& $py scripts\lidar_server.py trees --limit 6
+foreach ($stage in "trees","gaps","vegetation","publish") { & $py scripts\lidar_server.py $stage; if ($LASTEXITCODE) { "STOPPED at $stage"; break } }
+```
+
+- `trees` reads every height-normalized tile on F: into a 0.5 m canopy model on the local disk, then finds treetops and crowns in 1 km blocks. This is the long stage, and the log gives a time estimate from the third tile on. Stop it with Ctrl+C at any time; finished tiles and blocks are kept.
+- `gaps` finds openings in the 1 m canopy height and logs how many there are by size. Rerun it after changing `vegetation.gaps` in `config.yaml`.
+- `vegetation` checks that no tree is in twice, writes `vegetation_summary.csv`, and saves one file geodatabase. It is built in memory, so allow about 5 GB.
+- `publish` copies the geodatabase to `vegetation` on F:. Close it in ArcGIS Pro first.
+
+A tree belongs to the block its top falls in, and every block sees 25 m of canopy past its edge, so the result is the same as one Basin-wide run. Boundary, building, and water polygons are fetched once into `data\processed\vegetation`; delete a file there to fetch it again.
+
 ## 6. Metadata
 
 After `publish` finishes:
@@ -80,7 +96,7 @@ After `publish` finishes:
 & $py scripts\write_metadata.py
 ```
 
-The dry run lists all 101 layers and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every raster on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
+The dry run lists every layer, 101 rasters and 3 feature classes, and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every layer on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
 
 ## 7. Load the 1 m rasters to sde_imagery
 
@@ -97,6 +113,15 @@ This is a dry run: it checks the files, the database, the login, and the free sp
 
 It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, top surface, slope, and hillshade. The bare earth is left out because `SDE.DEM_BareEarth_LiDAR_2022_1M` already matches it. Each raster is copied with pyramids and statistics, compared with its source cell by cell in 24 random blocks, and given its metadata. The script never overwrites or deletes: a name that is taken by a different raster is reported and left alone. Rerun the same command after a failure.
 
+## 8. Load the feature classes to sde
+
+```powershell
+& $py scripts\load_sde_features.py
+& $py scripts\load_sde_features.py --load --connection C:\path\to\your_sde.sde
+```
+
+The first line is a dry run with `Vector.sde`. The second loads treetops, crowns, and gaps with the same rules as the rasters: it checks counts, column totals, and 500 random shapes against the source, adds an index on the id and the metadata, and never overwrites or deletes. Crowns are the heavy layer. To leave them on F:, name the other two with `--only`.
+
 ## Adding source tiles later
 
 List USGS tiles in `lidar.extra_tiles` and run `& $py scripts\fetch_extra_tiles.py`, or put the LAZ in a folder listed in `lidar.extra_las_dirs`. Then run `check`, `preflight`, and every stage in step 5. `tiles` and `heights` process only the new tiles; the other stages rebuild the Basin-wide layers.
@@ -111,6 +136,7 @@ List USGS tiles in `lidar.extra_tiles` and run `& $py scripts\fetch_extra_tiles.
 - `fuels_landfire_grid`: the package for the PROTECT fire modelers. Cover, height, base height, and bulk density in LANDFIRE integer units (percent, m x 10, m x 10, kg/m3 x 100), with elevation, slope, and aspect, all on LANDFIRE's own 30 m grid (EPSG 5070). Also `landfire_comparison.csv` and one difference raster per layer against LF2023 and LF2025.
 - `height_stats_30m`: height statistics from non-ground returns on our 30 m grid, plus 30 m terrain. `all_` layers use every non-ground return, including unclassified returns at ground level; `gt2_` layers use returns at 2 m and above. Each has mean, median, sd, cv, max, skew, kurt, p10, p25, p75, and p90. Also cover above 2 m, understory share (returns at 2 to 8 m over returns above 0.5 m), elevation, slope, aspect, heat load index, and hierarchical slope position.
 - `sig_package`: the same layers for SIG, computed from the points on their grid, not resampled. The grid is `heights.sig_grid`: LANDFIRE's 30 m grid by default, or the path to a SIG raster to copy its cells and extent.
+- `vegetation`: `Vegetation_LiDAR_2022.gdb` with `TreeTops_LiDAR_2022`, `TreeCrowns_LiDAR_2022` (same `tree_id`), and `CanopyGaps_LiDAR_2022`, plus `vegetation_summary.csv`. Preliminary until compared with field trees. A treetop is a canopy peak, not a stem.
 - `run_records`: preflight summary, tile index, tile logs, and the config used.
 
 Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heights in the delivery's vertical datum (expected NAVD88 GEOID18, metres; confirm for the metadata).
@@ -131,7 +157,7 @@ Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heig
 
 Runs four treetop and crown methods on six tiles that span the Basin's cover and height, and writes `outputs\tree_test`: one GeoPackage per tile with a `tops_` and `crowns_` layer per method, the 0.5 m canopy model, and `tree_test_summary.csv`. Needs `merge` and `basin1m`, and no extra packages. `--tiles A,B` picks the tiles, for example ones with field plots. Methods are in `tree_test` in `config.yaml`.
 
-`pct_cells_empty` should be near zero over land; a high value at 0.5 m means too few returns for that cell size. The summary shows how the methods differ, not which is right; that takes field-measured trees. It is not published and not part of `all`. The Basin-wide tree layer is not in this script yet.
+`pct_cells_empty` should be near zero over land; a high value at 0.5 m means too few returns for that cell size. The summary shows how the methods differ, not which is right; that takes field-measured trees. It is not published and not part of `all`. The Basin-wide layers use the method named in `vegetation.method`.
 
 ## Reading the SIG layers
 

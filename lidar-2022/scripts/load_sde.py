@@ -41,6 +41,25 @@ def target_info(conn: str) -> dict:
     return info
 
 
+def check_target(conn: str, S: dict, log, what: str) -> tuple:
+    """Log what the connection opens. Returns (target_info, problems that must be fixed before loading)."""
+    import arcpy
+    if not arcpy.Exists(conn):
+        raise SystemExit(f"Cannot open {conn}")
+    t = target_info(conn); problems = []
+    if t["database"] is None:
+        log.info(f"Target: {conn} (local file geodatabase, a rehearsal)"); return t, problems
+    log.info(f"Target: database {t['database']}, signed in as {t['login']}, database user {t['user']}, "
+             + (f"about {t['free_gb']:,.0f} GB free" if t["free_gb"] else "free space not visible to this login"))
+    if t["database"].lower() != S["database"].lower():
+        problems.append(f"this connection opens {t['database']}, not {S['database']}")
+    if t["user"].lower() != S["owner"].lower():
+        problems.append(f"{what} would belong to {t['user'].upper()}, but the ones already there belong to {S['owner'].upper()}; connect as {S['owner']}")
+    if not t["can_create"]:
+        problems.append(f"this login cannot create {what}")
+    return t, problems
+
+
 def facts(path: str) -> dict:
     import arcpy
     d = arcpy.Describe(path); e = d.extent
@@ -96,21 +115,7 @@ def main(argv=None):
     M = load_config("metadata.yaml")
 
     # 1. the database
-    problems = []
-    if not arcpy.Exists(conn):
-        raise SystemExit(f"Cannot open {conn}")
-    t = target_info(conn); local = t["database"] is None
-    if local:
-        log.info(f"Target: {conn} (local file geodatabase, a rehearsal)")
-    else:
-        log.info(f"Target: database {t['database']}, signed in as {t['login']}, database user {t['user']}, "
-                 + (f"about {t['free_gb']:,.0f} GB free" if t["free_gb"] else "free space not visible to this login"))
-        if t["database"].lower() != S["database"].lower():
-            problems.append(f"this connection opens {t['database']}, not {S['database']}")
-        if t["user"].lower() != S["owner"].lower():
-            problems.append(f"rasters would belong to {t['user'].upper()}, but the ones already there belong to {S['owner'].upper()}; connect as {S['owner']}")
-        if not t["can_create"]:
-            problems.append("this login cannot create rasters")
+    t, problems = check_target(conn, S, log, "rasters"); local = t["database"] is None
 
     # 2. the rasters
     arcpy.env.workspace = conn; taken = {r.split(".")[-1].upper(): r for r in arcpy.ListRasters() or []}

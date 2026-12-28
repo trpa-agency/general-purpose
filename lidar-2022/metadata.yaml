@@ -33,6 +33,9 @@ folders:
   fuels_30m: {grid: 30 meter, crs: NAD83 UTM Zone 10N, how: "Modeled from the vertical profile of lidar returns in each 30 m cell with the method of Martin-Ducup and others (2025). Cells with canopy cover under 10 percent are 0."}
   fuels_landfire_grid: {grid: "30 meter, LANDFIRE grid, fuels set", crs: NAD83 Conus Albers, how: "Moved from the 30 m UTM layers to LANDFIRE's grid by nearest neighbor, so the layers of a cell stay together, and written in LANDFIRE's integer units."}
 
+  # feature classes: no grid in the title, and the geodatabase and field list below
+  vegetation: {geodatabase: Vegetation_LiDAR_2022.gdb, crs: NAD83 UTM Zone 10N, how: "Clipped to the TRPA boundary."}
+
 # Keys are file names without the lidar2022_ prefix and .tif. A list under "in" limits an entry to those folders.
 layers:
   # 1 m
@@ -78,6 +81,54 @@ layers:
   cbd_landfire_units: {title: Canopy Bulk Density, units: kilograms per cubic meter times 100, topic: biota, tags: [bulk density, fuels, wildfire], status: experimental, text: "Largest canopy fuel density in a 3 m running average of the vertical profile."}
   cbh_landfire_units: {title: Canopy Base Height, units: meters times 10, topic: biota, tags: [base height, fuels, wildfire], status: not for use, text: "Lowest height with enough canopy fuel to carry fire upward."}
 
+  # feature classes
+  TreeTops_LiDAR_2022:
+    title: Treetops
+    topic: biota
+    tags: [trees, treetops, tree height, forest]
+    status: preliminary
+    text: >
+      One point at each treetop found in the lidar canopy surface, with height and crown size. A point is a canopy peak, not a
+      surveyed stem. Trees under the canopy are missed and touching crowns can read as one tree, so do not report points per acre
+      as trees per acre. Species and live or dead status are not known.
+    how: &tree_how >
+      Built a 0.5 m canopy height surface from the points. A cell is a treetop when nothing taller lies within a circle whose radius
+      is 0.0325 times its height plus 0.25 m, for heights of 5 m and up, after 0.5 m of smoothing. Each crown grows down from its
+      treetop until it meets a neighbor or drops under 5 m. These are the settings published by the Open Forest Observatory
+      (docs.openforestobservatory.org), which were developed on drone photos, run with TRPA code. Clipped to the TRPA boundary.
+    fields: &tree_fields
+      tree_id: "Number shared by a treetop and its crown. It can change if the layer is rebuilt."
+      height_m: "Height of the treetop above ground, in meters."
+      crown_m2: "Area of the crown seen from above, in square meters."
+      crown_diam_m: "Diameter of a circle with the same area as the crown, in meters."
+      elev_m: "Bare earth elevation under the treetop, in meters, NAVD88. Empty where there is no ground surface."
+      on_building: "1 where the treetop falls on a building mapped by TRPA in 2019, and 0 elsewhere. These are often roofs, not trees."
+  TreeCrowns_LiDAR_2022:
+    title: Tree Crowns
+    topic: biota
+    tags: [trees, tree crowns, canopy, forest]
+    status: preliminary
+    text: >
+      Outline of each tree crown found in the lidar canopy surface, one for every treetop. Edges follow 0.5 m cells. Trees under
+      the canopy are missed and touching crowns can read as one tree. Species and live or dead status are not known.
+    how: *tree_how
+    fields: *tree_fields
+  CanopyGaps_LiDAR_2022:
+    title: Canopy Gaps
+    topic: biota
+    tags: [canopy gaps, openings, forest structure]
+    status: preliminary
+    text: >
+      Openings where the canopy is under 2 m tall, at least 12 m wide, and at least 0.1 acre. Includes meadows, shrubs, rock, burned
+      areas, and ski runs as well as openings within forest. Use acres to separate small forest gaps from large open areas.
+    how: >
+      From the 1 m canopy height. Kept the places where a circle 12 m across fits with no canopy of 2 m or taller, so narrow spaces
+      between trees do not join separate openings. Mapped water, roads, driveways, buildings, and other paving are left out.
+      Both the width and the area are TRPA starting points, not a published standard. Clipped to the TRPA boundary.
+    fields:
+      gap_id: "Number of the opening, largest first."
+      acres: "Area in acres."
+
 # all_<stat> and gt2_<stat> in height_stats_30m and sig_package
 height_sets:
   all: {name: All Returns, text: "Uses every return not classified as ground, including low returns near ground level, so values run lower than tree height. Use the gt2 layers to describe trees."}
@@ -104,5 +155,6 @@ landfire_diff:
   cbd: {name: Canopy Bulk Density, units: kilograms per cubic meter, status: experimental}
 
 status_text:
+  preliminary: "PRELIMINARY. Made from lidar alone and not yet compared with measurements on the ground."
   experimental: "EXPERIMENTAL. This is a modeled estimate that has not been calibrated or checked against Tahoe field plots."
   not for use: "NOT FOR USE. No reasonable setting gave a believable base height in the Basin, so this layer should not be published, shared, or used for modeling. Use LANDFIRE for canopy base height."

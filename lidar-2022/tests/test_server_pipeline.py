@@ -172,3 +172,24 @@ def test_tree_methods_on_synthetic_tiles():
     ds = ogr.Open(str(out / "tree_test" / f"{t['tile'].iloc[0]}_trees.gpkg"))
     for m in t["method"].unique():
         assert ds.GetLayer(f"tops_{m}").GetFeatureCount() == ds.GetLayer(f"crowns_{m}").GetFeatureCount() > 0
+
+
+@pytest.mark.skipif(importlib.util.find_spec("laspy") is None, reason="laspy not installed")
+def test_vegetation_layers_on_synthetic_tiles():
+    """Runs on the files the full synthetic chain leaves behind."""
+    import pandas as pd
+    from osgeo import ogr
+    out = ROOT / "outputs" / "_synthetic"; gdb = "vegetation/Vegetation_LiDAR_2022.gdb"
+    if not (out / "publish" / gdb).exists():
+        pytest.skip("run the full synthetic chain first")
+    ds = ogr.Open(str(out / "publish" / gdb)); names = ("TreeTops_LiDAR_2022", "TreeCrowns_LiDAR_2022", "CanopyGaps_LiDAR_2022")
+    tops, crowns, gaps = (ds.GetLayer(n) for n in names); assert tops.GetFeatureCount() == crowns.GetFeatureCount() > 500 and gaps is not None
+    t = np.array([(f.GetGeometryRef().GetX(), f.GetGeometryRef().GetY(), f["height_m"], f["elev_m"], f["crown_m2"]) for f in tops], dtype=float); assert len(np.unique(t[:, :2], axis=0)) == len(t)
+    chm, (x0, y1, _), _, nod = rio.read_tif(out / "basin_1m" / "lidar2022_chm_1m.tif"); chm[chm == nod] = np.nan
+    r, c = (y1 - t[:, 1]).astype(int), (t[:, 0] - x0).astype(int); near = np.nanmax([chm[np.clip(r + i, 0, len(chm) - 1), np.clip(c + j, 0, chm.shape[1] - 1)] for i in (-1, 0, 1) for j in (-1, 0, 1)], axis=0)
+    assert np.median(np.abs(near - t[:, 2])) < 0.5 and (t[:, 2] >= 5).all() and 2350 < np.nanmedian(t[:, 3]) < 2500 and np.isnan(t[:, 3]).mean() < 0.02        # heights agree with the 1 m canopy raster
+    s = pd.read_csv(out / "publish" / "vegetation" / "vegetation_summary.csv").set_index("measure")["value"]; assert int(s["trees"]) == len(t)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import lidar_server
+    done = sorted((ROOT / "data" / "processed" / "_synthetic" / "vegetation" / "blocks").glob("*.npz")); before = [p.stat().st_mtime_ns for p in done]
+    lidar_server.main(["trees", "--synthetic"]); assert done and [p.stat().st_mtime_ns for p in done] == before              # finished work is kept

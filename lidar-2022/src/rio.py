@@ -195,6 +195,11 @@ def read_tif(path):
     return arr, (gt[0], gt[3], gt[1]), _srs_epsg(s), nod
 
 
+def tif_bounds(path):
+    ds = gdal.Open(str(path)); gt = ds.GetGeoTransform()
+    return (gt[0], gt[3] + gt[5] * ds.RasterYSize, gt[0] + gt[1] * ds.RasterXSize, gt[3])
+
+
 def build_vrt(vrt_path, tif_paths):
     tif_paths = sorted(str(p) for p in tif_paths)
     if not tif_paths:

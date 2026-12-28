@@ -1,6 +1,6 @@
 # Vegetation feature classes from the 2022 LiDAR
 
-Plan, Dec. 28, 2026. Methods follow Derek Young's group, the Open Forest Observatory (OFO), where their methods apply to LiDAR.
+Plan, Dec. 28, 2026. **Built the same day** with the 0.5 m OFO rules; run steps are in `SERVER_RUN.md`, section 5b. Methods follow Derek Young's group, the Open Forest Observatory (OFO), where their methods apply to LiDAR.
 
 ## Recommendation
 
@@ -12,9 +12,9 @@ Build two feature classes now: **treetops** and **tree crowns**, with OFO's publ
 |---|---|---|---|
 | `TreeTops_LiDAR_2022` | Points, roughly 10 million | A cell is a treetop when nothing taller lies within a search circle that widens with height: radius = 0.0325 x height + 0.25 m, 5 m minimum height, 0.5 m smoothing | OFO defaults |
 | `TreeCrowns_LiDAR_2022` | Polygons, one per treetop | Each top grows downhill until it meets a neighbor or drops under 5 m (watershed) | OFO |
-| `CanopyGaps_LiDAR_2022` | Polygons | Connected areas with canopy under 2 m, at least 0.1 acre, leaving out water, roads, and buildings | Ours. OFO does not publish a gap method; both cutoffs are starting points to review |
+| `CanopyGaps_LiDAR_2022` | Polygons | Areas with canopy under 2 m, at least 12 m wide everywhere and at least 0.1 acre, leaving out water, roads, and buildings | Ours. OFO does not publish a gap method; all three cutoffs are starting points to review. The width rule was added in the build: at 40 percent cover the spaces between trees connect, and most of the Basin would be one gap |
 
-Fields on treetops and crowns: `tree_id`, `height_m`, `crown_m2`, `crown_diam_m`, `elev_m`, and `near_building`.
+Fields on treetops and crowns: `tree_id`, `height_m`, `crown_m2`, `crown_diam_m`, `elev_m`, and `on_building` (the top falls on a building TRPA mapped in 2019, so it is often a roof).
 
 Large trees are a filter on treetops (`height_m >= 30` or `>= 40`), not another dataset to maintain. Tall trees per acre can be a 30 m raster from the same points.
 

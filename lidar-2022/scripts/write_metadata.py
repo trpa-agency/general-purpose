@@ -1,11 +1,11 @@
-"""Write ArcGIS metadata to every published 2022 LiDAR raster, from the text in metadata.yaml.
+"""Write ArcGIS metadata to every published 2022 LiDAR raster and feature class, from the text in metadata.yaml.
 
-    python scripts\\write_metadata.py --dry-run          list every layer and write review XML to outputs\\metadata; changes no raster
-    python scripts\\write_metadata.py                    write metadata to every raster in the published folders on F:
+    python scripts\\write_metadata.py --dry-run          list every layer and write review XML to outputs\\metadata; changes no layer
+    python scripts\\write_metadata.py                    write metadata to every layer in the published folders on F:
     python scripts\\write_metadata.py --folder basin_1m  one folder only (repeatable)
 
 The rasters themselves are not changed: ArcGIS keeps a GeoTIFF's metadata in a .tif.xml file beside it, so copy those too.
-scripts\\load_sde.py uses the same text for rasters it loads, because Copy Raster does not carry metadata over.
+Feature class metadata is kept inside the geodatabase. load_sde.py and load_sde_features.py use the same text for what they load.
 XML element names follow dem-mosaic/scripts/write_metadata.py.
 """
 import argparse
@@ -26,7 +26,7 @@ TOPICS = {"biota": "002", "elevation": "006", "environment": "007"}      # ISO 1
 
 
 def describe(M: dict, folder: str, stem: str) -> dict:
-    """Title, text, units, and status for one raster. Raises KeyError when metadata.yaml does not cover it."""
+    """Title, text, units, and status for one layer. Raises KeyError when metadata.yaml does not cover it."""
     F = M["folders"][folder]; name = stem.removeprefix("lidar2022_"); head, _, tail = name.partition("_")
     if name in M["layers"]:
         d = dict(M["layers"][name])
@@ -41,17 +41,18 @@ def describe(M: dict, folder: str, stem: str) -> dict:
              "LANDFIRE is newer than the lidar, so some differences may be real change."}
     else:
         raise KeyError(f"{folder}/{stem} has no entry in metadata.yaml")
-    d["short"] = d["title"]; d["title"] = f"Lake Tahoe Basin {d['title']}, 2022 LiDAR, {F['grid']}"
+    d["short"] = d["title"]; d["title"] = f"Lake Tahoe Basin {d['title']}, 2022 LiDAR" + (f", {F['grid']}" if F.get("grid") else "")
     warn = M["status_text"][d["status"]] + " " if d.get("status") else ""
     if d.get("status"):
         d["title"] = f"{d['title']} ({d['status']})"
-    d["summary"] = f"{warn}{d['text']} Units: {d['units']}."
-    d["abstract"] = f"{warn}{d['text']} Units: {d['units']}. {d.get('how', F['how'])} Coordinate system: {F['crs']}."
+    units = f" Units: {d['units']}." if d.get("units") else ""
+    d["summary"] = f"{warn}{d['text'].strip()}{units}"
+    d["abstract"] = f"{warn}{d['text'].strip()}{units} {d.get('how', F['how']).strip()} Coordinate system: {F['crs']}."
     return d
 
 
 def build_xml(M: dict, folder: str, stem: str, data_date: dt.datetime, details: str = "") -> str:
-    """ArcGIS metadata XML for one raster."""
+    """ArcGIS metadata XML for one raster or feature class."""
     C = M["common"]; F = M["folders"][folder]; d = describe(M, folder, stem); now = dt.datetime.now()
     clean = lambda s: " ".join(str(s).split())
 
@@ -87,7 +88,7 @@ def build_xml(M: dict, folder: str, stem: str, data_date: dt.datetime, details: 
     sub(sub(sub(did, "resConst"), "Consts"), "useLimit", warn + C["use_limitations"])
     contact(did, "idPoC", "007")
     sub(sub(did, "dataLang"), "languageCode", value="eng"); sub(sub(did, "tpCat"), "TopicCatCd", value=TOPICS[d["topic"]])
-    sub(sub(sub(did, "resMaint"), "maintFreq"), "MaintFreqCd", value="009"); sub(sub(did, "spatRpType"), "SpatRepTypCd", value="002")
+    sub(sub(sub(did, "resMaint"), "maintFreq"), "MaintFreqCd", value="009"); sub(sub(did, "spatRpType"), "SpatRepTypCd", value="001" if d.get("fields") else "002")
 
     dq = sub(root, "dqInfo"); sub(sub(sub(dq, "dqScope"), "scpLvl"), "ScopeCd", value="005")
     lin = sub(dq, "dataLineage")
@@ -98,13 +99,17 @@ def build_xml(M: dict, folder: str, stem: str, data_date: dt.datetime, details: 
                            d.get("how", F["how"])), 1):
         st = sub(lin, "prcStep"); sub(st, "stepDesc", f"Step {i}: {s}"); sub(st, "stepDateTm", f"{data_date:%Y-%m-%d}")
     sub(sub(dq, "report", type="DQAbsExtPosAcc", dimension="vertical"), "measDesc", C["accuracy"])
+    if d.get("fields"):
+        table = sub(sub(root, "eainfo"), "detailed", Name=stem); sub(sub(table, "enttyp"), "enttypl", stem)
+        for name, text in d["fields"].items():
+            a = sub(table, "attr"); sub(a, "attrlabl", name); sub(a, "attrdef", text); sub(a, "attrdefs", C["organization"])
     contact(root, "mdContact", "007"); sub(root, "mdDateSt", f"{now:%Y%m%d}")
     sub(sub(root, "mdLang"), "languageCode", value="eng"); sub(sub(root, "mdHrLv"), "ScopeCd", value="005")
     return minidom.parseString(ET.tostring(root, encoding="unicode")).toprettyxml(indent="  ")
 
 
 def apply(target: str, xml_text: str) -> None:
-    """Write the XML to a dataset, let ArcGIS add extent and cell size, then read it back to be sure the text is there."""
+    """Write the XML to a dataset, let ArcGIS add extent, cell size, and field types, then read it back to be sure the text is there."""
     import arcpy
     md = arcpy.metadata.Metadata(str(target))
     if md.isReadOnly:
@@ -113,6 +118,24 @@ def apply(target: str, xml_text: str) -> None:
     want = ET.fromstring(xml_text.encode("utf-8")); got = arcpy.metadata.Metadata(str(target))
     if got.title != want.findtext("dataIdInfo/idCitation/resTitle") or got.summary != want.findtext("dataIdInfo/idPurp") or not got.accessConstraints:
         raise IOError(f"metadata did not save as written (title is now {got.title!r})")
+    pairs = lambda r: {a.findtext("attrlabl"): a.findtext("attrdef") for a in r.iterfind("eainfo/detailed/attr") if a.findtext("attrdef")}
+    lost = pairs(want).items() - pairs(ET.fromstring(got.xml.encode("utf-8"))).items()
+    if lost:
+        raise IOError(f"field descriptions did not save: {sorted(k for k, _ in lost)}")
+
+
+def published_layers(M: dict, pub: Path, folder: str) -> list:
+    """[(name in metadata.yaml, what ArcGIS opens, date it was made)] for one published folder."""
+    F = M["folders"][folder]
+    if not F.get("geodatabase"):
+        return [(p.stem, p, dt.datetime.fromtimestamp(p.stat().st_mtime)) for p in sorted((pub / folder).glob("*.tif"))]
+    gdb = pub / folder / F["geodatabase"]
+    if not gdb.exists():
+        return []
+    from osgeo import ogr
+    ogr.UseExceptions()
+    made = dt.datetime.fromtimestamp((pub / folder / "vegetation_summary.csv").stat().st_mtime); ds = ogr.Open(str(gdb))      # the geodatabase's own date changes when metadata is written
+    return [(ds.GetLayer(i).GetName(), gdb / ds.GetLayer(i).GetName(), made) for i in range(ds.GetLayerCount())]
 
 
 def run_details(published: Path) -> str:
@@ -134,28 +157,28 @@ def main(argv=None):
         raise SystemExit(f"Cannot see {pub}")
     todo, missing = [], []
     for f in folders:
-        for p in sorted((pub / f).glob("*.tif")):
+        for name, p, made in published_layers(M, pub, f):
             try:
-                describe(M, f, p.stem); todo.append((f, p))
+                describe(M, f, name); todo.append((f, name, p, made))
             except KeyError as e:
                 missing.append(str(e.args[0]))
     if missing:
         raise SystemExit("Add these to metadata.yaml first:\n  " + "\n  ".join(missing))
     if not todo:
-        raise SystemExit(f"No rasters found in {pub}")
+        raise SystemExit(f"No layers found in {pub}")
     details = run_details(pub); review = Path(cfg["paths"]["outputs"]) / "metadata"; bad = []
-    log.info(f"{len(todo)} rasters in {pub}{' (dry run: no raster is changed)' if args.dry_run else ''}")
-    for f, p in todo:
-        xml = build_xml(M, f, p.stem, dt.datetime.fromtimestamp(p.stat().st_mtime), details)
+    log.info(f"{len(todo)} layers in {pub}{' (dry run: no layer is changed)' if args.dry_run else ''}")
+    for f, name, p, made in todo:
+        xml = build_xml(M, f, name, made, details)
         (review / f).mkdir(parents=True, exist_ok=True); (review / f / f"{p.name}.xml").write_text(xml, encoding="utf-8")
         if not args.dry_run:
             try:
                 apply(str(p), xml)
             except Exception as e:
                 bad.append(p.name); log.error(f"{f}/{p.name}: {e}"); continue
-        log.info(f"{f}/{p.name}: {describe(M, f, p.stem)['title']}")
+        log.info(f"{f}/{p.name}: {describe(M, f, name)['title']}")
     if bad:
-        raise SystemExit(f"{len(bad)} rasters failed; rerun the same command: {bad}")
+        raise SystemExit(f"{len(bad)} layers failed; rerun the same command: {bad}")
     log.info(f"{'Review XML' if args.dry_run else 'Metadata written. Review XML'} is in {review}")
 
 

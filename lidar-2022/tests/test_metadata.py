@@ -56,3 +56,39 @@ def test_load_list_matches_the_products_and_leaves_out_bare_earth():
     rows = load_config()["sde_load"]["rasters"]; names = [r["name"].lower() for r in rows]
     assert len(set(names)) == len(names) and {Path(r["source"]).stem.removeprefix("lidar2022_") for r in rows} == set(PRODUCTS["basin_1m"])
     assert [r["source"] for r in rows if not r.get("load", True)] == ["lidar2022_dtm_1m.tif"]
+
+
+# --- feature classes ---
+
+FEATURES = list(load_config()["vegetation"]["names"].values())
+COLUMNS = {"TreeTops_LiDAR_2022": ["tree_id", "height_m", "crown_m2", "crown_diam_m", "elev_m", "on_building"], "CanopyGaps_LiDAR_2022": ["gap_id", "acres"]}
+COLUMNS["TreeCrowns_LiDAR_2022"] = COLUMNS["TreeTops_LiDAR_2022"]
+
+
+@pytest.mark.parametrize("name", FEATURES)
+def test_feature_classes_are_described_down_to_their_fields(name):
+    root = ET.fromstring(wm.build_xml(M, "vegetation", name, datetime(2026, 12, 28)).encode("utf-8")); get = root.findtext
+    assert get("dataIdInfo/idCitation/resTitle").startswith("Lake Tahoe Basin ") and "None" not in "".join(root.itertext()) and "\u2014" not in "".join(root.itertext())
+    for path in ("dataIdInfo/idAbs", "dataIdInfo/idPurp", "dataIdInfo/resConst/Consts/useLimit"):
+        assert get(path).startswith("PRELIMINARY")
+    assert root.find("dataIdInfo/spatRpType/SpatRepTypCd").get("value") == "001"                     # vector, not grid
+    attrs = {a.findtext("attrlabl"): a.findtext("attrdef") for a in root.iterfind("eainfo/detailed/attr")}
+    assert list(attrs) == COLUMNS[name] and all(attrs.values())
+
+
+def test_rasters_have_no_field_list():
+    root = ET.fromstring(wm.build_xml(M, "basin_1m", "lidar2022_chm_1m", datetime(2026, 12, 28)).encode("utf-8"))
+    assert root.find("eainfo") is None and root.find("dataIdInfo/spatRpType/SpatRepTypCd").get("value") == "002"
+
+
+def test_tree_metadata_states_the_rules_that_were_used():
+    m = load_config()["tree_test"]["methods"][load_config()["vegetation"]["method"]]; text = wm.describe(M, "vegetation", "TreeTops_LiDAR_2022")["abstract"]
+    for v in (f"{m['res_m']:g} m", f"{m['min_height_m']:g} m", f"{m['radius_abc'][1]:g}", f"{m['radius_abc'][2]:g} m", "Open Forest Observatory"):
+        assert v in text, v
+    g = load_config()["vegetation"]["gaps"]; text = wm.describe(M, "vegetation", "CanopyGaps_LiDAR_2022")["abstract"]
+    for v in (f"{g['canopy_under_m']} m", f"{g['min_width_m']} m", f"{g['min_acres']} acre"):
+        assert v in text, v
+
+
+def test_every_new_feature_class_is_on_the_load_list():
+    S = load_config()["sde_load_features"]; assert S["features"] == FEATURES and S["database"] == "sde" and S["owner"] == "sde"

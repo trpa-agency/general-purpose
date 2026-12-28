@@ -13,8 +13,11 @@ Run from the lidar-2022 folder of the server's clone, with the Python that has l
     python scripts\\lidar_server.py heights              height statistics and 30 m terrain on our grid and SIG's
     python scripts\\lidar_server.py basin1m              Basin-wide 1 m DTM, DSM, CHM, slope, and hillshade
     python scripts\\lidar_server.py treetest             compare treetop and crown methods on six tiles (not part of all)
+    python scripts\\lidar_server.py trees                treetops and crowns for the whole Basin; resumable
+    python scripts\\lidar_server.py gaps                 canopy openings from the 1 m canopy height
+    python scripts\\lidar_server.py vegetation           trees, crowns, and gaps into one file geodatabase
     python scripts\\lidar_server.py publish              copy products, VRTs, logs, and a config snapshot to server.out_root
-    python scripts\\lidar_server.py all                  preflight, tiles, merge, terrain, fuels, heights, basin1m, publish
+    python scripts\\lidar_server.py all                  every stage but check and treetest, in order
 
     --synthetic     fake tiles in UTM 11N under data/, nothing read from or written to the share or F:
     --workers N     override lidar.workers for the tiles stage
@@ -531,35 +534,36 @@ def _sig_grid(cfg, base):
             "nrow": int(round((b[3] - b[1]) / g)), "ncol": int(round((b[2] - b[0]) / g))}
 
 
+def _hag_tiles(st, args):
+    """Selected tiles that have ground, each with its height-normalized LAZ."""
+    if not st["normalized"]:
+        raise SystemExit("lidar.normalized_dir is null, so there is no height-normalized LAZ to read")
+    sel = pd.read_csv(st["out"] / "selected_tiles.csv"); sel["stem"] = [Path(t).stem for t in sel["tile"]]
+    if args.tiles:
+        sel = sel[sel["stem"].isin({Path(t).stem for t in args.tiles.split(",")})]
+    sel = sel[[not (Path(st["partials"]) / f"{s}.noground").exists() for s in sel["stem"]]].copy()
+    sel["hag"] = [str(Path(st["normalized"]) / f"{s}_hag.laz") for s in sel["stem"]]
+    missing = [r.stem for r in sel.itertuples() if not Path(r.hag).exists()]
+    if missing:
+        raise SystemExit(f"{len(missing)} tiles have no height-normalized LAZ; run the tiles stage first. First few: {missing[:5]}")
+    return sel.iloc[:: max(len(sel) // args.limit, 1)][:args.limit] if args.limit else sel
+
+
 def stage_heights(cfg, st, log, args):
     """Height statistics and 30 m terrain on our grid and on SIG's, from the height-normalized LAZ."""
     from multiprocessing import get_context
     from src import heights, terrain
     H = cfg["heights"]; L = cfg["lidar"]; nod = L["nodata"]; x0, y1, g, nrow, ncol = load_grid(st)
-    if not st["normalized"]:
-        raise SystemExit("lidar.normalized_dir is null, so there is no height-normalized LAZ to read")
     dem_path = st["out"] / f"terrain_{int(cfg['terrain']['res_m'])}m" / f"lidar2022_elev_{int(cfg['terrain']['res_m'])}m_mean.tif"
     if not dem_path.exists():
         raise SystemExit("Run the terrain stage first")
     ours = {"name": "basin", "epsg": rio.epsg_of(cfg["crs"]["working"]), "x0": x0, "y1": y1, "g": g, "nrow": nrow, "ncol": ncol}
     grids = [ours, _sig_grid(cfg, ours)]
     log.info(f"SIG grid: EPSG {grids[1]['epsg']}, {grids[1]['g']:g} m, {grids[1]['ncol']} x {grids[1]['nrow']}, upper left {grids[1]['x0']:.0f}, {grids[1]['y1']:.0f}")
-    sel = pd.read_csv(st["out"] / "selected_tiles.csv"); parts = Path(st["partials"]).parent / "height_partials"; parts.mkdir(parents=True, exist_ok=True)
-    if args.tiles:
-        sel = sel[sel["tile"].map(lambda t: Path(t).stem).isin({Path(t).stem for t in args.tiles.split(",")})]
-    jobs, missing = [], []
-    for r in sel.itertuples():
-        stem = Path(r.tile).stem; p = Path(st["normalized"]) / f"{stem}_hag.laz"
-        if (Path(st["partials"]) / f"{stem}.noground").exists():
-            continue
-        if not p.exists():
-            missing.append(stem); continue
-        jobs.append({"tile": stem, "path": str(p), "bounds": (r.xmin, r.ymin, r.xmax, r.ymax), "src_epsg": int(r.epsg), "grids": grids,
-                     "out": str(parts / f"{stem}.npz"), "ground_class": L["ground_class"], "max_hag": L["max_hag_m"], "band": tuple(L["mid_canopy_band_m"])})
-    if missing:
-        raise SystemExit(f"{len(missing)} tiles have no height-normalized LAZ; run the tiles stage first. First few: {missing[:5]}")
-    if args.limit:
-        jobs = jobs[:: max(len(jobs) // args.limit, 1)][:args.limit]
+    parts = Path(st["partials"]).parent / "height_partials"; parts.mkdir(parents=True, exist_ok=True)
+    jobs = [{"tile": r.stem, "path": r.hag, "bounds": (r.xmin, r.ymin, r.xmax, r.ymax), "src_epsg": int(r.epsg), "grids": grids,
+             "out": str(parts / f"{r.stem}.npz"), "ground_class": L["ground_class"], "max_hag": L["max_hag_m"], "band": tuple(L["mid_canopy_band_m"])}
+            for r in _hag_tiles(st, args).itertuples()]
     workers = args.workers or (2 if st["synthetic"] else int(L["workers"])); t0 = time.time(); bad = []; new = 0
     log.info(f"{len(jobs):,} tiles, {workers} workers")
     with get_context("spawn").Pool(workers) as pool:
@@ -650,6 +654,107 @@ def stage_treetest(cfg, st, log, args):
         raise SystemExit(f"{len(bad)} tiles errored: {bad}")
 
 
+def _pool(work, jobs, workers, log, what):
+    """Run jobs in worker processes with a time estimate. Finished ones are kept, so the same command picks up where it stopped."""
+    from multiprocessing import get_context
+    t0 = time.time(); done, bad, new = [], [], 0; log.info(f"{what}: {len(jobs):,} to do or check, {workers} workers")
+    with get_context("spawn").Pool(workers) as pool:
+        for i, r in enumerate(pool.imap_unordered(work, jobs), 1):
+            done.append(r)
+            if r["status"].startswith("error"):
+                bad.append(r["id"]); log.warning(f"[{i}/{len(jobs)}] {r['id']}: {r['status']}")
+            elif r["status"] == "ok":
+                new += 1
+                if new in (3, 10, 25) or new % 100 == 0:
+                    log.info(f"[{i}/{len(jobs)}] {r['id']}: {r['seconds']} s; about {(time.time() - t0) / new * (len(jobs) - i) / 60:,.0f} min left")
+    if bad:
+        raise SystemExit(f"{len(bad)} {what} errored; rerun the same command to retry them. First few: {bad[:5]}")
+    log.info(f"{what}: {new:,} made, {len(done) - new:,} already done, {(time.time() - t0) / 60:.1f} min")
+    return done
+
+
+def _map_layer(st, name, sources, epsg, log):
+    """Polygons from map services, saved once in the work folder. None on a synthetic run. Delete the file to fetch them again."""
+    from src import vegetation as veg
+    if st["synthetic"] or not sources:
+        return None
+    p = Path(st["partials"]).parent / "vegetation" / f"{name}.gpkg"
+    if not p.exists():
+        geoms = []
+        for s in sources:
+            g = rio.fetch_geoms(s["source"], epsg, s.get("where", "1=1")); log.info(f"{name}: {len(g):,} features from {s['source']}"); geoms += g
+        if not geoms:
+            raise SystemExit(f"No features came back for {name}")
+        veg.save_polygons(p, geoms, epsg)
+    return str(p)
+
+
+def stage_trees(cfg, st, log, args):
+    """Treetops and crowns: a canopy model per tile at the method's cell size, then detection in blocks that share a margin."""
+    from src import vegetation as veg
+    V = cfg["vegetation"]; m = cfg["tree_test"]["methods"][V["method"]]; res = float(m["res_m"]); epsg = rio.epsg_of(cfg["crs"]["working"]); x0, y1, *_ = load_grid(st)
+    dtm = st["out"] / "basin_1m" / "lidar2022_dtm_1m.tif"; d = Path(st["partials"]).parent / "vegetation"; workers = args.workers or (2 if st["synthetic"] else min(int(V["workers"]), max(os.cpu_count() - 1, 1)))
+    if not dtm.exists():
+        raise SystemExit("Run basin1m first")
+    boundary = _map_layer(st, "boundary", [{"source": V["boundary"]}] if V["boundary"] else [], epsg, log)
+    buildings = _map_layer(st, "buildings", [V["buildings"]] if V["buildings"] else [], epsg, log)
+    chms = [{"id": r.stem, "laz": r.hag, "native": (r.xmin, r.ymin, r.xmax, r.ymax), "epsg_src": int(r.epsg), "epsg": epsg, "res": res, "max_hag": cfg["lidar"]["max_hag_m"],
+             "out": str(d / f"chm_{res:g}m" / f"{r.stem}.tif")} for r in _hag_tiles(st, args).itertuples()]
+    log.info(f"Method {V['method']}: {m}"); (d / f"chm_{res:g}m").mkdir(parents=True, exist_ok=True)
+    _pool(veg.tile_chm, chms, workers, log, "canopy tiles")
+    files = [(j["out"], rio.tif_bounds(j["out"])) for j in chms]; blocks = veg.block_list((x0, y1), files, V["block_m"], V["margin_m"])
+    jobs = [{**b, "out": str(d / "blocks" / f"{b['id']}.npz"), "method": m, "margin_m": V["margin_m"], "epsg": epsg, "dtm": str(dtm), "boundary": boundary, "buildings": buildings} for b in blocks]
+    got = {r["id"]: r for r in _pool(veg.detect_block, jobs, workers, log, "blocks")}
+    n = sum(r["trees"] for r in got.values()); log.info(f"{n:,} trees in {len(jobs):,} blocks; {sum(r['cut'] for r in got.values()):,} crowns reach the end of the margin and may be cut")
+    if args.limit or args.tiles:
+        log.info("Trial on part of the Basin; the vegetation stage needs a full run"); return
+    pd.DataFrame([{"block": j["id"], "file": j["out"], "trees": got[j["id"]]["trees"]} for j in jobs]).to_csv(d / "blocks.csv", index=False)
+
+
+def stage_gaps(cfg, st, log, args):
+    """Canopy openings from the Basin-wide 1 m canopy height. Quick enough to rerun after changing a rule."""
+    from src import vegetation as veg
+    V = cfg["vegetation"]; rule = V["gaps"]; epsg = rio.epsg_of(cfg["crs"]["working"]); x0, y1, *_ = load_grid(st); d = Path(st["partials"]).parent / "vegetation"
+    chm = st["out"] / "basin_1m" / "lidar2022_chm_1m.tif"; workers = args.workers or (2 if st["synthetic"] else min(int(V["workers"]), max(os.cpu_count() - 1, 1)))
+    if not chm.exists():
+        raise SystemExit("Run basin1m first")
+    boundary = _map_layer(st, "boundary", [{"source": V["boundary"]}] if V["boundary"] else [], epsg, log); exclude = _map_layer(st, "not_gaps", rule["exclude"], epsg, log)
+    tiles = [(str(p), rio.tif_bounds(p)) for p in sorted(Path(st["chm_tiles_dir"]).glob("*.tif"))]; out = d / "gap_blocks"; shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
+    jobs = [{"id": b["id"], "bounds": b["bounds"], "chm": str(chm), "exclude": exclude, "boundary": boundary, "rule": rule, "epsg": epsg, "out": str(out / f"{b['id']}.tif")}
+            for b in veg.block_list((x0, y1), tiles, V["block_m"], 0)]
+    _pool(veg.gap_block, jobs, workers, log, "gap blocks")
+    g = veg.gap_polygons([j["out"] for j in jobs], out / "gaps.vrt", rule["min_acres"], epsg); veg.save_polygons(d / "gaps.gpkg", g, epsg)
+    a = np.sort([q.GetArea() / veg.ACRE_M2 for q in g])[::-1]
+    if len(a):
+        log.info(f"{len(a):,} gaps, {a.sum():,.0f} acres; median {np.median(a):.2f}, largest {a[0]:,.0f} acres, which is {100 * a[0] / a.sum():.0f} percent of the total")
+        for lo, hi in ((0.1, 0.25), (0.25, 1), (1, 5), (5, 25), (25, 100), (100, np.inf)):
+            k = (a >= lo) & (a < hi); log.info(f"    {lo:g} to {hi:g} acres: {k.sum():>8,} gaps, {a[k].sum():>10,.0f} acres")
+
+
+def stage_vegetation(cfg, st, log, args):
+    """Trees, crowns, and gaps into one file geodatabase, with a count that no tree is in it twice."""
+    from src import vegetation as veg
+    V = cfg["vegetation"]; N = V["names"]; epsg = rio.epsg_of(cfg["crs"]["working"]); d = Path(st["partials"]).parent / "vegetation"; out = st["out"] / "vegetation"
+    if not (d / "blocks.csv").exists() or not (d / "gaps.gpkg").exists():
+        raise SystemExit("Run trees and gaps first, each for the whole Basin")
+    blocks = pd.read_csv(d / "blocks.csv"); files = blocks["file"].tolist(); out.mkdir(parents=True, exist_ok=True)
+    x, y, h, area, roof = (np.concatenate(v) for v in zip(*([z[k] for k in ("x", "y", "height_m", "crown_m2", "on_building")] for z in map(np.load, files))))
+    if len(x) != blocks["trees"].sum() or len(np.unique(np.column_stack([np.round(x * 4), np.round(y * 4)]).astype(np.int64), axis=0)) != len(x):
+        raise SystemExit("The blocks hold repeated or missing trees. Delete the vegetation/blocks folder and rerun trees.")
+    gaps = rio.fetch_geoms(str(d / "gaps.gpkg"), epsg); ga = np.array([g.GetArea() for g in gaps]) / veg.ACRE_M2
+    rows = [("trees", len(x)), ("trees_on_buildings", int(roof.sum())), ("median_height_m", round(float(np.median(h)), 1)), ("median_crown_diam_m", round(float(np.median(2 * np.sqrt(area / np.pi))), 1)),
+            ("crown_acres", round(area.sum() / veg.ACRE_M2)), *[(f"trees_{lo}m_and_up", int((h >= lo).sum())) for lo in (10, 20, 30, 40, 50, 60)],
+            ("gaps", len(gaps)), ("gap_acres", round(float(ga.sum()))), *[(f"gaps_{lo:g}_acres_and_up", int((ga >= lo).sum())) for lo in (0.25, 1, 5, 25, 100)]]
+    pd.DataFrame(rows, columns=["measure", "value"]).to_csv(out / "vegetation_summary.csv", index=False); log.info("Summary:\n" + "\n".join(f"    {k}: {v:,}" for k, v in rows)); t0 = time.time()
+
+    def progress(k, n):
+        if k % 200 == 0:
+            log.info(f"[{k}/{len(files)} blocks] {n:,} trees written; about {(time.time() - t0) / k * (len(files) - k) / 60:.0f} min left")
+    with veg.geodatabase(out / V["geodatabase"]) as ds:
+        veg.write_trees(ds, files, epsg, N["tops"], N["crowns"], progress); veg.write_gaps(ds, gaps, epsg, N["gaps"])
+    log.info(f"{out / V['geodatabase']}: {sum(p.stat().st_size for p in (out / V['geodatabase']).iterdir()) / 1e9:.2f} GB, {(time.time() - t0) / 60:.1f} min")
+
+
 def stage_publish(cfg, st, log, args):
     pub = Path(st["publish"]); out = st["out"]
     try:
@@ -674,6 +779,13 @@ def stage_publish(cfg, st, log, args):
             copy(f, dst_dir / f.name)
         if tifs:
             rio.build_vrt(dst_dir / vrt_name, dst_dir.glob("*.tif"))
+    gdb = out / "vegetation" / cfg["vegetation"]["geodatabase"]
+    if gdb.exists():
+        from src import vegetation as veg
+        dst = pub / "vegetation" / gdb.name; newest = lambda f: max(p.stat().st_mtime for p in f.iterdir())
+        if not dst.exists() or newest(dst) < newest(gdb):            # metadata written on the published copy makes it newer, so it is kept
+            tmp = dst.with_name(dst.stem + ".copying"); shutil.rmtree(tmp, ignore_errors=True); shutil.copytree(gdb, tmp); veg.replace_folder(tmp, dst); n_new += 1
+        copy(out / "vegetation" / "vegetation_summary.csv", pub / "vegetation" / "vegetation_summary.csv")
     meta = pub / "run_records"
     for f in ["preflight_summary.txt", "drive_inventory.csv", "las_tile_index.csv", "selected_tiles.csv", "selected_tiles.gpkg", "grid.json"]:
         if (out / f).exists():
@@ -687,7 +799,8 @@ def stage_publish(cfg, st, log, args):
 
 
 STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain,
-          "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "treetest": stage_treetest, "publish": stage_publish}
+          "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "treetest": stage_treetest,
+          "trees": stage_trees, "gaps": stage_gaps, "vegetation": stage_vegetation, "publish": stage_publish}
 
 
 def main(argv=None):

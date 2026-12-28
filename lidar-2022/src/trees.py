@@ -92,7 +92,7 @@ def grow_crowns(sm, tops, min_height, floor_frac=0.0, step=0.1):
     return lab.reshape(nr + 2, w)[1:-1, 1:-1]
 
 
-def chm_from_laz(path, src_epsg, native, epsg, res, max_hag):
+def chm_from_laz(path, src_epsg, native, epsg, res, max_hag, fill=True):
     """Highest vegetation return per cell from a height-normalized tile, with small gaps filled. Returns (chm, x0, y1, transformer)."""
     import laspy
     from src import rio
@@ -108,7 +108,7 @@ def chm_from_laz(path, src_epsg, native, epsg, res, max_hag):
             ok = (r >= 0) & (r < nr) & (c >= 0) & (c < nc)
             np.maximum.at(a, r[ok] * nc + c[ok], np.maximum(h[keep][ok], 0))
     a = a.reshape(nr, nc).astype("float64"); a[~np.isfinite(a)] = np.nan
-    return _fill_holes(_fill_holes(a)), b[0], b[3], tr
+    return _fill_holes(_fill_holes(a)) if fill else a, b[0], b[3], tr
 
 
 def crown_polygons(labels, tops_xy, x0, y1, res, epsg):

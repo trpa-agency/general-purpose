@@ -85,6 +85,25 @@ tree_test:
     ofo_1m:    {res_m: 1.0, smooth_sigma_m: 0.5, min_height_m: 5.0, radius_abc: [0, 0.0325, 0.25]}                                              # Open Forest Observatory defaults
     ofo_05m:   {res_m: 0.5, smooth_sigma_m: 0.5, min_height_m: 5.0, radius_abc: [0, 0.0325, 0.25]}
 
+vegetation:
+  # scripts/lidar_server.py trees, gaps, and vegetation: Basin-wide feature classes. Explained in src/vegetation.py.
+  method: ofo_05m                      # one of tree_test.methods
+  workers: 6                           # needs far less memory than the tiles stage; never more than the machine's processors less one
+  block_m: 1000                        # working block; does not change the result
+  margin_m: 25                         # canopy read around each block so edge crowns are whole
+  boundary: "https://maps.trpa.org/server/rest/services/Boundaries/FeatureServer/4"   # TRPA Boundary; trees and gaps outside it are left out
+  buildings: {source: "https://maps.trpa.org/server/rest/services/DataDownloader_Impervious/MapServer/1", where: "Feature='Building'"}   # sets on_building; 2019 footprints
+  gaps:
+    canopy_under_m: 2                  # an opening is 1 m canopy height under this
+    min_width_m: 12                    # and wide enough to hold a circle this wide; without this rule most openings join into one web
+    min_acres: 0.1
+    exclude:                           # never part of a gap
+      - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/29", where: "1=1"}      # NHD Waterbody
+      - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/1", where: "1=1"}       # Lake Tahoe
+      - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_Impervious/MapServer/1", where: "Feature<>'Trail'"}   # 2019 roads, driveways, buildings, and other paving
+  geodatabase: Vegetation_LiDAR_2022.gdb
+  names: {tops: TreeTops_LiDAR_2022, crowns: TreeCrowns_LiDAR_2022, gaps: CanopyGaps_LiDAR_2022}
+
 run:
   synthetic: true        # notebooks only: true = four small fake tiles. scripts/lidar_server.py ignores this and uses --synthetic
 
@@ -107,6 +126,14 @@ sde_load:
     - {source: lidar2022_slope_1m.tif, name: Slope_LiDAR_2022_1M}
     - {source: lidar2022_hillshade_1m.tif, name: Hillshade_LiDAR_2022_1M}
     - {source: lidar2022_dtm_1m.tif, name: DTM_LiDAR_2022_1M, load: false, why: "SDE already has DEM_BareEarth_LiDAR_2022_1M, which matches within centimeters and has fewer gaps"}
+
+sde_load_features:
+  # scripts/load_sde_features.py: vegetation feature classes into the vector database
+  database: sde
+  owner: sde
+  read_connection: "F:/GIS/DB_CONNECT/Vector.sde"    # dry run only. The connection used for loading is given with --connection
+  grant_view_to: []
+  features: [TreeTops_LiDAR_2022, TreeCrowns_LiDAR_2022, CanopyGaps_LiDAR_2022]
 
 terrain:
   # scripts/lidar_server.py terrain: predictors from the 1 m DTM, averaged to res_m, on the same origin as the 30 m grid
