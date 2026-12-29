@@ -46,6 +46,7 @@ lidar:
   dtm_tiles_dir: "data/processed/dtm_1m_tiles"      # bare earth at dtm_res_m, one tile per LAZ tile; published with a VRT
   point_metrics_use_first_returns_for_cover: true   # cover = first returns > 2 m / all first returns
   max_hag_m: 80                                     # drop returns above this (birds, noise)
+  stray_returns: {min_height_m: 20, voxel_m: 2, min_cover: 100, min_overhead: 10}   # clouds, smoke, and birds seen by one flight line and not the others; src/lidar.py StrayReturns
   min_ground_points_per_tile: 1000
   # 00_lidar: CHM (single GeoTIFF, folder of tiles, or ImageServer URL) -> 30 m strata rasters
   chm_source: "data/processed/chm_1m_tiles"         # default = 00a output; or a CHM file / ImageServer URL
@@ -156,6 +157,7 @@ terrain:
 
 heights:
   # scripts/lidar_server.py heights: SIG's LiDAR variables, on our 30 m grid (height_stats_30m) and theirs (sig_package)
+  workers: 6                           # reads the height-normalized LAZ in pieces; never more than the machine's processors less one
   sig_grid: landfire                   # landfire = LANDFIRE's 30 m grid, EPSG 5070; or the path to a SIG 2026 fuels raster to copy its grid
   min_returns: 400                     # returns a 30 m cell needs before anything is reported
   min_returns_gt2m: 30                 # returns at 2 m and above needed for the gt2 statistics

@@ -141,7 +141,7 @@ height_sets:
 height_stats:
   mean: {name: Mean Height, units: meters, text: Average height above ground.}
   median: {name: Median Height, units: meters, text: Middle height above ground.}
-  max: {name: Maximum Height, units: meters, text: "Highest return above ground. Values near 80 m are the processing limit and may be a wire, a bird, or a cliff edge."}
+  max: {name: Maximum Height, units: meters, text: "Highest return above ground. Clouds and birds were removed where flight lines overlap. Values above about 60 m are more likely to be a wire, a bird, or a cliff edge than a tree."}
   sd: {name: Height Standard Deviation, units: meters, text: Spread of heights above ground.}
   cv: {name: Height Coefficient of Variation, units: none, text: Standard deviation of height divided by the mean.}
   skew: {name: Height Skewness, units: none, text: Lopsidedness of the height distribution. Can be very large in open cells with few tall returns.}

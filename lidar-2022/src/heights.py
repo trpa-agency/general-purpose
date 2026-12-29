@@ -78,7 +78,7 @@ def tile_heights(args: dict) -> dict:
     t0 = time.time()
     try:
         out = Path(args["out"])
-        if current(out, args["grids"]):
+        if current(out, args["grids"]) and out.stat().st_mtime >= Path(args["path"]).stat().st_mtime:
             return {"tile": args["tile"], "status": "skipped (done)", "seconds": 0}
         n = _tile(args, out)
         return {"tile": args["tile"], "status": "ok", "points": n, "seconds": round(time.time() - t0, 1)}

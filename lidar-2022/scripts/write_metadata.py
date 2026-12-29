@@ -95,7 +95,7 @@ def build_xml(M: dict, folder: str, stem: str, data_date: dt.datetime, details: 
     sub(lin, "statement", f"Produced with lidar-2022/scripts/lidar_server.py in the TRPA general-purpose repository. {details}")
     ds = sub(lin, "dataSource"); sub(ds, "srcDesc", C["source"]); sub(sub(ds, "srcCitatn"), "resTitle", "USGS 3DEP CA_SierraNevada_B22 lidar point cloud")
     for i, s in enumerate(("Read the USGS tiles that touch the TRPA boundary and a 500 m buffer, and placed points in NAD83 UTM Zone 10N.",
-                           "Built a 1 m bare earth from USGS ground points and subtracted it from every point to get height above ground. Removed noise and points more than 80 m above ground.",
+                           "Built a 1 m bare earth from USGS ground points and subtracted it from every point to get height above ground. Removed noise, points more than 80 m above ground, and high points that one flight line recorded and the overlapping lines did not, such as clouds and birds.",
                            d.get("how", F["how"])), 1):
         st = sub(lin, "prcStep"); sub(st, "stepDesc", f"Step {i}: {s}"); sub(st, "stepDateTm", f"{data_date:%Y-%m-%d}")
     sub(sub(dq, "report", type="DQAbsExtPosAcc", dimension="vertical"), "measDesc", C["accuracy"])

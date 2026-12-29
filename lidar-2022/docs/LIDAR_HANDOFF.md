@@ -54,7 +54,7 @@ Heavy pass, per tile in a multiprocessing pool (`process_tile`):
 
 1. Copy tile to local scratch (one network read), delete after.
 2. Decompress once in memory if under `in_memory_max_points`, else chunked two-pass.
-3. Drop noise classes 7 and 18, drop returns above `max_hag_m` (80 m). Drop classes 6, 9, and 17 (building, water, bridge) from canopy metrics.
+3. Drop noise classes 7 and 18, returns above `max_hag_m` (80 m), and stray returns: clouds, smoke, and birds that one flight line saw and the others did not (`lidar.stray_returns`, `StrayReturns` in `src/lidar.py`). Stray returns are written as class 7 in the normalized LAZ, so every later stage drops them too. Drop classes 6, 9, and 17 (building, water, bridge) from canopy metrics.
 4. DTM from class 2: mean elevation per 1 m cell, nearest-fill for holes, 3x3 smooth. Written as a 1 m bare-earth tile. Working surface, not a hydro-flattened engineering DEM. Needs `min_ground_points_per_tile: 1000`.
 5. Height above ground per return.
 6. 1 m CHM tile: max first-return HAG, pits filled.

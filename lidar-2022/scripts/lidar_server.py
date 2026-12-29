@@ -362,7 +362,7 @@ def stage_tiles(cfg, st, log, args):
             results.append(r)
             if r["status"] == "ok":
                 gb_done += r.get("gb", 0)
-                log.info(f"[{i}/{len(jobs)}] {r['tile']}: {r['points'] / 1e6:,.1f} M pts, EPSG {r['tile_epsg']} "
+                log.info(f"[{i}/{len(jobs)}] {r['tile']}: {r['points'] / 1e6:,.1f} M pts, {r['stray']:,} stray, EPSG {r['tile_epsg']} "
                          f"(fit {r['transform_fit_mm']} mm), copy {r['copy_seconds']} s, total {r['seconds']} s")
             elif "skipped" not in r["status"]:
                 log.warning(f"[{i}/{len(jobs)}] {r['tile']}: {r['status']}")
@@ -373,6 +373,8 @@ def stage_tiles(cfg, st, log, args):
     res.to_csv(st["out"] / f"tile_log_{datetime.now():%Y%m%d_%H%M}.csv", index=False)
     ok = (res["status"] == "ok").sum(); sk = res["status"].str.contains("skipped").sum()
     log.info(f"Tiles done: {ok} ok, {sk} skipped, {len(res) - ok - sk} other, {(time.time() - t0) / 3600:,.2f} h")
+    if ok:
+        q = res["stray"].dropna(); log.info(f"Stray returns left out: {q.sum():,.0f}. Tiles with more than 1,000: {(q > 1000).sum():,}; the most in one tile: {q.max():,.0f}")
     err = res[res["status"].str.startswith("error")]
     if len(err):
         log.warning(f"{len(err)} tiles errored; rerun the same command to retry them: {err['tile'].head(10).tolist()}")
@@ -565,7 +567,7 @@ def stage_heights(cfg, st, log, args):
     jobs = [{"tile": r.stem, "path": r.hag, "bounds": (r.xmin, r.ymin, r.xmax, r.ymax), "src_epsg": int(r.epsg), "grids": grids,
              "out": str(parts / f"{r.stem}.npz"), "ground_class": L["ground_class"], "max_hag": L["max_hag_m"], "band": tuple(L["mid_canopy_band_m"])}
             for r in _hag_tiles(st, args).itertuples()]
-    workers = args.workers or (2 if st["synthetic"] else int(L["workers"])); t0 = time.time(); bad = []; new = 0
+    workers = args.workers or (2 if st["synthetic"] else min(int(H["workers"]), max(os.cpu_count() - 1, 1))); t0 = time.time(); bad = []; new = 0
     log.info(f"{len(jobs):,} tiles, {workers} workers")
     with get_context("spawn").Pool(workers) as pool:
         for i, r in enumerate(pool.imap_unordered(heights.tile_heights, jobs), 1):

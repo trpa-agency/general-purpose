@@ -102,6 +102,7 @@ def content():
     bullets([
         "**Ground surface.** The average elevation of points USGS classified as ground, in 1-meter cells, with gaps filled from the nearest ground point and light smoothing. Cells more than 10 meters from any ground point are left empty.",
         "**Height above ground.** Each point's elevation minus the ground surface below it. Points classified as noise and points more than 80 meters above ground were removed.",
+        "**Clouds and birds.** Some tiles held patches of cloud or smoke that USGS had not marked as noise, and they first appeared in the results as very tall trees. Flight lines cross the same ground at different times, so a real treetop shows up in every line and a cloud in only one. High points that the overlapping lines should have seen but did not were removed, along with the points beneath them that belonged to the same cloud.",
         "**Top surface.** The highest first return in each 1-meter cell, including buildings.",
         "**Canopy height.** The highest first return above ground in each 1-meter cell, leaving out points classified as buildings, water, and bridges, with small pits filled.",
         "**Slope and hillshade.** Calculated from the 1-meter ground surface. Slope is given in percent and in degrees.",
@@ -174,7 +175,7 @@ def content():
         "**No field validation yet.** No layer has been compared with field-measured trees or plots. The accuracy in Table 1 is what USGS tested for its own ground surface. It does not describe the forest layers.",
         "**The data show 2022.** Later fire, treatment, growth, and tree death are not included. Delayed mortality from the Caldor Fire may not be fully captured.",
         "**Developed areas need care.** TRPA has not confirmed how completely USGS classified buildings, so some roofs may be counted as canopy. The solid surface share layer helps find them.",
-        "**Extreme values can be false.** A maximum height near 80 meters is the processing limit and may be a wire, a bird, or a cliff edge. Use the 95th percentile for canopy height.",
+        "**Extreme values can be false.** Clouds and birds can only be found where flight lines overlap, so a few may remain. A maximum height above about 60 meters is more likely to be a wire, a bird, or a cliff edge than a tree. Use the 95th percentile for canopy height.",
         "**Water and edges are incomplete.** Terrain layers cover slightly less area than canopy layers because they need nearby ground points.",
         "**Shape statistics are sensitive.** Skewness and kurtosis can be very large in open cells with few tall returns.",
     ])
@@ -285,6 +286,7 @@ def content():
           [3100, 4460, 1800])
     p("Appendix B. Main settings", "Heading1")
     table([["Setting", "Value"], ["Working projection", "EPSG 26910; SIG package in EPSG 5070"], ["Buffer around the TRPA boundary", "500 meters"], ["Highest height kept", "80 meters"],
+           ["Cloud and bird check", "2-meter cells; from 20 meters up, or lower beneath a cloud; needs 100 points from other flight lines"],
            ["Point classes removed from canopy", "Noise (7 and 18), buildings (6), water (9), and bridges (17)"], ["Minimum returns for a 30-meter cell", "400 for height statistics; 30 above 2 meters for gt2 layers"],
            ["Leaf mass per area", "0.225 kilograms per square meter"], ["Wood density", "400 kilograms per cubic meter, assumed"], ["Clumping and leaf projection", "0.77 and 0.5, defaults from the published method"],
            ["Code", "github.com/trpa-agency/general-purpose, folder lidar-2022"]], [3700, 5660])

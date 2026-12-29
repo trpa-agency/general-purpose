@@ -71,6 +71,17 @@ Open the matching files in `data\processed\dtm_1m_tiles`, `chm_1m_tiles`, and `d
 
 `heights` reads the height-normalized LAZ on F:, so it needs `tiles` and `terrain` finished first. Time it with `heights --limit 6` before the full run. Stop `tiles` or `heights` with Ctrl+C at any time and rerun the same command; finished tiles are skipped and failed tiles are retried. Disconnecting an RDP session keeps it running, signing out does not. A scheduled task that runs while signed out does not see mapped drives, so give `server.out_root` and `lidar.normalized_dir` the UNC path behind F: in that case.
 
+### Rerun after a change to the points
+
+Changing `lidar.stray_returns`, or pulling the version that added it, means every tile is redone once. `tiles` sees that on its own, and every later stage redoes what depends on it. Close `Vegetation_LiDAR_2022.gdb` in Pro first. Test two tiles, one small and one large enough for the chunked path, then run the rest in one go:
+
+```powershell
+& $py scripts\lidar_server.py tiles --tiles USGS_LPC_CA_SierraNevada_B22_10SGJ5610,USGS_LPC_CA_SierraNevada_B22_10SBJ3903
+foreach ($stage in "tiles","merge","terrain","fuels","heights","basin1m","structure1m","trees","gaps","vegetation","publish") { & $py scripts\lidar_server.py $stage; if ($LASTEXITCODE) { "STOPPED at $stage"; break } }
+```
+
+The log gives the stray returns in each tile. Expect about 14,700 in 10SGJ5610, which has a cloud over forest, and about 5,200 in 10SBJ3903. Allow 12 to 14 hours for the loop. If it stops, run the same line again and finished tiles are skipped. Then write the metadata (step 6).
+
 ## 5b. Trees, crowns, and canopy gaps
 
 Needs `tiles` and `basin1m` finished. Try a few tiles first, then run it all:
