@@ -148,7 +148,7 @@ The first line is a dry run with `Vector.sde`. The second loads treetops, crowns
 
 ## 9. Cached map services
 
-Publish these from ArcGIS Pro once the SDE layers are loaded. The report lists each expected service, its source, and its settings (Appendix C, Tables 7 to 9). In short: one cached service for each layer and year, read from SDE, in the same Web Mercator tile scheme and zoom levels (8 to 19) as `Tahoe_Elevation`. Keep the 2010 services and their addresses, and put the year in every layer name and portal title.
+Publish these from ArcGIS Pro once the SDE layers are loaded. The report lists each expected service, its source, and its settings (Appendix C, Tables 8 to 10). In short: one cached service for each layer and year, read from SDE, in the same Web Mercator tile scheme and zoom levels (8 to 19) as `Tahoe_Elevation`. Keep the 2010 services and their addresses, and put the year in every layer name and portal title.
 
 ## Adding source tiles later
 
@@ -174,7 +174,7 @@ Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heig
 - Bulk density and base height are modeled from the return profile, not measured, and are not calibrated to Tahoe plots. The method is Martin-Ducup et al. (LidarForFuel); equations and sources are in `src/fuels.py`, settings in the `fuels` block of `config.yaml`. In the published test, agreement with field data was moderate in simple stands and low in complex ones.
 - Base height is searched from 2 m up so shrubs are not read as canopy. It can never be below 2 m, while LANDFIRE's median over the Basin is about 1.1 m, so expect LiDAR to read higher. `cbh_min_height_m` changes this. `fuels_30m\cbh_threshold_trial.csv` compares base height at several density thresholds; if most cells sit at 2 m, the layer reflects the setting and should not be shared.
 - The Basin was flown June 2 to Aug. 24, 2022, from the time stamps in the points. USGS lists Nov. 12, 2021 to Aug. 25, 2022 for the whole work units. LANDFIRE has no LF2022 image service, so later disturbance shows up as a difference. LANDFIRE cover and height are class midpoints.
-- Roofs the vendor did not classify as buildings can read as canopy. Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
+- Roofs read as canopy in developed areas: three developed tiles checked on Dec. 29, 2026 have no building class (6). Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
 - Changing a `fuels` setting only needs `fuels` and `publish` again, not the tiles. Tiles processed before this stage existed are redone the next time `tiles` runs.
 
 ## Tree test

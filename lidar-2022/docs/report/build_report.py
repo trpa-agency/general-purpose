@@ -76,6 +76,7 @@ def content():
         "**Half of the land with data has canopy cover above about 43 percent.** Where cover is at least 10 percent, 71 percent of the area has a canopy height of 20 meters (66 feet) or more.",
         "**LiDAR shows more and taller canopy than LANDFIRE.** Where both sources map forest, LiDAR cover averages 8 percentage points higher and canopy height averages 2.8 meters higher. The two sources agree on what is forest in 77 percent of cells.",
         "**Canopy base height is not usable.** No reasonable setting gave a believable result, so TRPA recommends leaving it out of all deliveries. Canopy bulk density is experimental.",
+        "**Roofs are counted as canopy in developed areas.** The points do not separate buildings from trees. Do not use the canopy layers in neighborhoods or town centers until roofs are removed.",
         "**No layer has been checked against field plots.** Cover and height are direct measurements from a high-density survey. Field comparison is still the most important next step.",
     ])
 
@@ -105,7 +106,7 @@ def content():
         "**Height above ground.** Each point's elevation minus the ground surface below it. Points classified as noise and points more than 80 meters above ground were removed.",
         "**Clouds and birds.** Some tiles held patches of cloud or smoke that USGS had not marked as noise. Left in, they look like very tall trees. Flight lines overlap and cross the same ground at different times, so a real treetop shows up in each of them and a cloud in only one. High points that the overlapping lines should have seen but did not were removed, along with the points beneath them that belonged to the same cloud.",
         "**Top surface.** The highest first return in each 1-meter cell, including buildings.",
-        "**Canopy height.** The highest first return above ground in each 1-meter cell, leaving out points classified as buildings, water, and bridges, with small pits filled.",
+        "**Canopy height.** The highest first return above ground in each 1-meter cell, leaving out points classified as water and bridges, with small pits filled. Roofs are still included, because the tiles checked have no building class.",
         "**Slope and hillshade.** Calculated from the 1-meter ground surface. Slope is given in percent and in degrees.",
         "**Canopy cover and understory share.** The 30-meter measures described below, counted in each square meter. They show single crowns and openings. Averages of the 1-meter cells do not match the 30-meter layers, because crowns catch more laser pulses than open ground. On one test tile, 30-meter cover was 4 points higher.",
     ], 2)
@@ -177,7 +178,7 @@ def content():
         "**No field validation yet.** No layer has been compared with field-measured trees or plots. The accuracy in Table 1 is what USGS tested for its own ground surface. It does not describe the forest layers.",
         "**The data show 2022.** Later fire, treatment, growth, and tree death are not included. Delayed mortality from the Caldor Fire may not be fully captured.",
         "**Cover depends on how it is counted.** Thirty-meter cover is a share of laser pulses, not of ground area, and it runs higher than the average of the 1-meter cells. Choose one version before comparing cover with a cutoff, such as the 40 and 50 percent lines between open and closed canopy in the TRPA forest health standards.",
-        "**Developed areas need care.** TRPA has not confirmed how completely USGS classified buildings, so some roofs may be counted as canopy. The solid surface share layer helps find them.",
+        "**Roofs are counted as canopy in developed areas.** None of the three developed tiles checked has a building class. In one South Lake Tahoe tile, 19 percent of the canopy returns land on mapped buildings. Leaving those returns out lowers average 30-meter cover from about 47 to 37 percent. Buildings cover about 1 percent of the land with data, so Basin-wide averages change little.",
         "**Extreme values can be false.** Clouds and birds can only be found where flight lines overlap, so a few may remain. A maximum height above about 60 meters is more likely to be a wire, a bird, or a cliff edge than a tree. Use the 95th percentile for canopy height.",
         "**Water and edges are incomplete.** Terrain layers cover slightly less area than canopy layers because they need nearby ground points.",
         "**Shape statistics are sensitive.** Skewness and kurtosis can be very large in open cells with few tall returns.",
@@ -199,13 +200,41 @@ def content():
     p("Files are GeoTIFF rasters with heights in meters and a NoData value of -9999, or 0 for hillshade. ArcGIS metadata with each raster gives its units, method, and limits. SIG's grid matches the LANDFIRE grid cell for cell, but SIG's rasters extend 50 kilometers past the Basin and these do not.")
 
     h1("Next steps")
+    h2("Finish this project")
     bullets([
         "Finish the Basin-wide treetop, crown, and canopy gap layers and add their results to this report.",
+        "Remove roofs from the canopy layers. About one third of the land tiles have mapped buildings and would need to be rerun.",
         "Compare cover, height, and treetops with field plots measured between about 2020 and 2024.",
         "Confirm with SIG which slope position version to use, whether height statistics should include low returns, and which heat load measure its model expects.",
         "Decide how to fill the northeast and east gap.",
         "Deliver the final files through Box, load the layers to SDE, and publish the map services. Appendix C has the plan.",
     ], 3)
+    h2("Update the impervious surface layer")
+    p("**Buildings can be updated from these points.** TRPA's 2019 impervious layer maps 44,739 buildings. In a test on one South Lake Tahoe tile, the points showed roof on at least a fifth of the footprint for 664 of the 716 mapped buildings over 30 square meters, and on at least half for 506. Trees hide some roofs, and some buildings may be gone. The test also found 32 likely roofs that are not in the 2019 layer. They may be new, or the layer may have missed them.")
+    image("f_roofs.png", 4.5, "Map of a South Lake Tahoe neighborhood showing roofs found in the LiDAR points, 2019 building outlines, and likely roofs missing from the 2019 layer", "Figure 6. Roof test in South Lake Tahoe. Most roofs match the 2019 outlines, and a few are not in the layer.")
+    p("**Pavement needs aerial imagery too.** In the same tile, the strength of the laser return sorted pavement from other open ground correctly about 72 percent of the time. That is not good enough on its own. Aerial imagery with a near-infrared band, taken close to 2022, should improve it.")
+    p("The practical approach is to start with the 2019 layer, flag likely changes, and have staff review them. The result would support planning and tracking. It would not replace a coverage verification on a parcel.")
+    h2("Build a 3D model")
+    p("These data can support a 3D scene of the Basin, but not a photo-realistic mesh, which is built from overlapping aerial photos. A scene would have three parts:")
+    bullets([
+        "**Ground.** A mesh of the 1-meter ground surface with aerial imagery draped over it.",
+        "**Buildings.** Models with roof shapes, made from the points and building footprints.",
+        "**Trees.** Symbols sized by the height and crown width of each mapped tree.",
+    ])
+    p("TRPA should start with one town center. The scene could show how a proposed building compares with its neighbors and the trees around it.")
+    h2("Other products for planning")
+    p("Table 7 lists other products this survey could support. Buildings, change since 2010, and the parcel summary should come first, because they would serve the most programs. All of them show conditions in 2022.")
+    table([["Product", "What it would help with", "What it needs"],
+           ["Building footprints and heights", "Town center height and massing, and changes since 2019", "Staff review. Heights are for screening, because TRPA measures from natural ground, which LiDAR cannot see under a building"],
+           ["Canopy and ground change, 2010 to 2022", "Effects of fire and thinning, forest health standards, and large grading", "The public 2010 LiDAR points, matched to this survey"],
+           ["Parcel summary", "Canopy cover, tree count, slope class, and building height for each parcel", "Roofs removed from the canopy layers"],
+           ["Trees near buildings and roads", "Defensible space and evacuation routes", "Roofs removed, and trees checked in the field"],
+           ["Stream channels, drainage paths, and low wet ground", "Stream environment zones, stormwater, and culverts", "Culvert locations and field checks"],
+           ["Steep slope hazard screening", "Landslide, debris flow, rockfall, and avalanche exposure for roads and buildings", "Specialist review before any rating is used"],
+           ["Views from the lake and roads", "Scenic review of shoreline and ridgeline projects", "Viewpoints from the scenic program"],
+           ["Road and trail grades", "Trail planning, accessibility, and erosion from old roads", "Field checks under dense canopy"],
+           ["Sun and shade", "Rooftop solar and icy road segments", "Building models"]],
+          [2560, 3500, 3300], "Table 7. Products to consider next")
 
     h1("References")
     for t in ["Berner, L. T., and Law, B. E. (2016). Plant traits, productivity, biomass and soil properties from forest sites in the Pacific Northwest, 1999-2014. Scientific Data, 3, 160002. https://doi.org/10.1038/sdata.2016.2",
@@ -213,7 +242,9 @@ def content():
               "McCune, B., and Keon, D. (2002). Equations for potential annual direct incident radiation and heat load. Journal of Vegetation Science, 13, 603-606.",
               "Murphy, M. A., Evans, J. S., and Storfer, A. (2010). Quantifying Bufo boreas connectivity in Yellowstone National Park with landscape genetics. Ecology, 91(1), 252-261.",
               "Open Forest Observatory. Individual tree detection tutorial. https://docs.openforestobservatory.org/tutorials/itd/1_detection/",
+              "OpenTopography. Lake Tahoe Basin Lidar, collected August 2010. https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.032011.26910.1",
               "Popescu, S. C., and Wynne, R. H. (2004). Seeing the trees in the forest: Using lidar and multispectral data fusion with local filtering and variable window size for estimating tree height. Photogrammetric Engineering and Remote Sensing, 70(5), 589-604.",
+              "Tahoe Regional Planning Agency. Impervious surface, 2019. https://maps.trpa.org/server/rest/services/Impervious_Surface_2019/MapServer",
               "U.S. Geological Survey (2024). CA_SierraNevada_B22 project report. https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/metadata/CA_SierraNevada_B22/USGS_CA_SierraNevada_B22_Project_Report.pdf",
               "U.S. Geological Survey. 3D Elevation Program, CA_SierraNevada_B22 lidar point cloud. https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SierraNevada_B22/"]:
         p(t, "Reference")
@@ -265,7 +296,7 @@ def content():
            ["Understory share", "None", "UnderstoryShare_LiDAR_2022_1M"],
            ["Trees", "Trees_36in_TAO_2010", "TreeTops_LiDAR_2022, TreeCrowns_LiDAR_2022"],
            ["Canopy gaps", "None", "CanopyGaps_LiDAR_2022"]],
-          [1560, 2900, 4900], "Table 7. Expected SDE layers by year")
+          [1560, 2900, 4900], "Table 8. Expected SDE layers by year")
     p("The seven new rasters should add about 15 gigabytes to sde_imagery, which now holds about 300. **Slope is loaded in percent** because the 2010 slope and TRPA's slope classes are in percent. The 2010 slope has 2-meter cells. On two test areas, the median slope of the two years was within 1 point.")
     h2("Cached map services")
     p("The 2022 layers people will want on a map each get their own cached map service on maps.trpa.org. Canopy cover above 5 meters stays in SDE only. A cached service is drawn ahead of time as one picture, so two years in one service would cover each other and could not be turned on and off separately.")
@@ -280,21 +311,21 @@ def content():
            ["Understory share", "None", "Tahoe_Understory_Share_2022_Cached", "Percent classes"],
            ["Trees", "Large_Trees_Reference", "Tahoe_Trees_2022_Cached", "Crowns and tops"],
            ["Canopy gaps", "None", "Tahoe_Canopy_Gaps_2022_Cached", "Filled outlines"]],
-          [1480, 2850, 3350, 1680], "Table 8. Expected map services by year")
+          [1480, 2850, 3350, 1680], "Table 9. Expected map services by year")
     table([["Setting", "Value"],
-           ["Source", "The SDE layers in Table 7, not the files on the project drive"],
+           ["Source", "The SDE layers in Table 8, not the files on the project drive"],
            ["Tile scheme", "Web Mercator, the same as TRPA's other cached services"],
            ["Zoom levels", "8 to 19 (1:2,311,162 to 1:1,128), like Tahoe_Elevation; trees and gaps from 15 (1:18,056)"],
            ["Tile format", "PNG for color classes; Mixed for shaded layers"],
            ["Operations", "Map, Query, and Data, so a click returns the cell value or tree height. Map only for the two hillshades"],
            ["Cache size", "Up to about 330,000 tiles and 10 gigabytes for each Basin-wide service, estimated from the 2010 canopy hillshade tiles"],
            ["Sharing", "Public, except trees and gaps, which stay with staff until they are compared with field measurements"]],
-          [1560, 7800], "Table 9. Recommended settings for the 2022 services")
+          [1560, 7800], "Table 10. Recommended settings for the 2022 services")
     h2("Labels by year")
     p("Every raster and service should say its year where people see it. Keep the 2010 raster names and service addresses as they are, because existing maps and apps point to them. Change the layer names and portal titles instead.")
     bullets([
         "**Needs a year:** the layer named Slope in Slope_Class_Cached, the layer named Trees > 36\" in Large_Trees_Reference, the layer named Terrestrial Hillshade in Tahoe_Hillshade_Cached, and the raster Slope_Reclassified. The classes in Slope_Reclassified match the 2010 slope in every one of 180,000 cells compared. Confirm that Terrestrial Hillshade draws the 2010 raster first.",
-        "**Already labeled 2010:** the bare earth layer in Tahoe_Elevation, the canopy hillshade service, and the other 2010 rasters in Table 7.",
+        "**Already labeled 2010:** the bare earth layer in Tahoe_Elevation, the canopy hillshade service, and the other 2010 rasters in Table 8.",
         "**Pattern for all titles:** the layer, then the year and source, such as Slope in Percent, 2022 LiDAR and Slope Classes, 2010 LiDAR.",
     ])
 

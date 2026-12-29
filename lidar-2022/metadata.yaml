@@ -19,8 +19,8 @@ common:
   use_limitations: >
     For planning and analysis. Not for navigation, engineering design, or legal boundaries. Shows conditions when the
     lidar was flown, June to Aug. 2022; later fire, treatment, growth, and tree death are not included. Areas with
-    no 2022 lidar, including strips along the northeast and east edges of the Basin, are NoData. Roofs that USGS did not
-    classify as buildings can read as canopy in developed areas.
+    no 2022 lidar, including strips along the northeast and east edges of the Basin, are NoData. Roofs read as
+    canopy in developed areas, because the points have no building class in the tiles checked.
   tags: [LiDAR, "2022", Lake Tahoe, Tahoe Basin, TRPA, 3DEP]
 
 # {title} is completed with "Lake Tahoe Basin <title>, 2022 LiDAR, <grid>".
