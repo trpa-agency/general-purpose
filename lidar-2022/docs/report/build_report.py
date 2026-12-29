@@ -67,7 +67,7 @@ def content():
     image("logo.png", 1.5, "Tahoe Regional Planning Agency logo", jc="left", keep=False)
     p("2022 LiDAR Forest Structure and Terrain", "Title")
     p("Methods and results for the Lake Tahoe Basin", "Subtitle")
-    p("Tahoe Regional Planning Agency. Draft for review, Dec. 28, 2026.", "Byline")
+    p("Tahoe Regional Planning Agency. Draft for review, Dec. 29, 2026.", "Byline")
 
     h1("Summary")
     p("TRPA processed the 2022 U.S. Geological Survey (USGS) airborne LiDAR into a consistent set of maps of forest structure and terrain for the Lake Tahoe Basin. The set includes 1-meter surfaces for detailed mapping, 30-meter forest and terrain layers for analysis, and a package on the grid used by Spatial Informatics Group (SIG) for wildfire modeling.")
@@ -84,7 +84,8 @@ def content():
     p("LiDAR measures distance with laser pulses from an aircraft. Some pulses reflect from leaves and branches and others reach the ground, so one survey describes both the forest and the land under it. The source is the USGS 3D Elevation Program survey of the Sierra Nevada.")
     table([["Item", "Value"],
            ["Survey", "USGS 3D Elevation Program, project CA_SierraNevada_B22, work units 5 and 8"],
-           ["Collected", "Nov. 12, 2021, to Aug. 25, 2022, by NV5 Geospatial, after the 2021 Caldor Fire"],
+           ["Flown over the Basin", "June 2 to Aug. 24, 2022, by NV5 Geospatial, the summer after the 2021 Caldor Fire"],
+           ["Dates of both work units", "Nov. 12, 2021, to Aug. 25, 2022, including areas outside the Basin"],
            ["USGS quality level", "Quality Level 1; both work units meet USGS requirements"],
            ["Tested ground elevation accuracy", "5.0 centimeters RMSE in open areas; 24.7 centimeters at the 95th percentile under vegetation"],
            ["Elevation reference", "NAVD88 heights in meters, GEOID18"],
@@ -93,8 +94,8 @@ def content():
            ["Tiles with land results", "1,152; the other 491 have too few ground points to process, mostly because they are open lake"],
            ["Point density", "Median of 21.8 points per square meter across the selected tiles"]],
           [2700, 6660], "Table 1. Source data")
-    p("USGS gives one date range for each work unit. The flight date for any single location is not known from the files reviewed, and it matters: the range spans winter and summer, so deciduous trees may be bare in some areas.")
-    image("f_extent.png", 2.35, "Shaded relief map of the ground surface around Lake Tahoe with the TRPA boundary, showing gaps along the northeast and east edges", "Figure 1. The 2022 ground surface and the TRPA boundary. White areas inside the boundary have no data: the northeast and east edges, and smaller lakes.")
+    p("USGS gives one date range for each work unit, but every point also carries a time stamp. Stamps read from all 1,152 land tiles show that the Basin was flown in summer, so deciduous trees should be in leaf. The earliest flights, on June 2, may have come before full leaf at high elevations. Of 26 tiles checked more closely, 17 were flown on two or more days, up to 11 weeks apart.")
+    image("f_extent.png", 2.1, "Shaded relief map of the ground surface around Lake Tahoe with the TRPA boundary, showing gaps along the northeast and east edges", "Figure 1. The 2022 ground surface and the TRPA boundary. White areas inside the boundary have no data: the northeast and east edges, and smaller lakes.")
 
     h1("Methods")
     h2("From points to surfaces")
@@ -102,7 +103,7 @@ def content():
     bullets([
         "**Ground surface.** The average elevation of points USGS classified as ground, in 1-meter cells, with gaps filled from the nearest ground point and light smoothing. Cells more than 10 meters from any ground point are left empty.",
         "**Height above ground.** Each point's elevation minus the ground surface below it. Points classified as noise and points more than 80 meters above ground were removed.",
-        "**Clouds and birds.** Some tiles held patches of cloud or smoke that USGS had not marked as noise, and they first appeared in the results as very tall trees. Flight lines cross the same ground at different times, so a real treetop shows up in every line and a cloud in only one. High points that the overlapping lines should have seen but did not were removed, along with the points beneath them that belonged to the same cloud.",
+        "**Clouds and birds.** Some tiles held patches of cloud or smoke that USGS had not marked as noise. Left in, they look like very tall trees. Flight lines overlap and cross the same ground at different times, so a real treetop shows up in each of them and a cloud in only one. High points that the overlapping lines should have seen but did not were removed, along with the points beneath them that belonged to the same cloud.",
         "**Top surface.** The highest first return in each 1-meter cell, including buildings.",
         "**Canopy height.** The highest first return above ground in each 1-meter cell, leaving out points classified as buildings, water, and bridges, with small pits filled.",
         "**Slope and hillshade.** Calculated from the 1-meter ground surface. Slope is given in percent and in degrees.",
@@ -125,15 +126,16 @@ def content():
     h2("Trees, crowns, and canopy gaps")
     p("TRPA is using the same points to map individual treetops, tree crowns, and canopy gaps across the Basin. These layers are preliminary until they are compared with trees measured in the field.")
     bullets([
-        "**Treetops.** A canopy height surface was made at 0.5 meters and lightly smoothed. A cell is a treetop when nothing taller lies within a circle around it. The circle grows with tree height, using the settings published by the Open Forest Observatory (OFO) for trees 5 meters and taller.",
+        "**Treetops.** A canopy height surface was made at 0.5 meters and lightly smoothed. A cell is a treetop when nothing taller lies within a circle around it. The circle grows with tree height, using the settings published by the Open Forest Observatory (OFO) for trees 5 meters and taller. OFO developed them on drone photos, so they are a starting point for LiDAR.",
         "**Crowns.** Each crown grows down from its treetop until it meets a neighbor or drops below 5 meters.",
-        "**Canopy gaps.** Openings where the canopy is under 2 meters, at least 12 meters wide, and at least 0.1 acre, leaving out mapped water, roads, and buildings. These cutoffs are TRPA starting points, not a published standard. The width rule matters because spaces between trees connect. On four test areas of about 990 acres, the largest opening held 45 to 100 percent of the gap area without the rule and 10 to 53 percent with it.",
+        "**Canopy gaps.** Openings where the canopy is under 2 meters, at least 12 meters wide, and at least 0.1 acre, leaving out mapped water, roads, and buildings. A gap can be an opening within forest or land that is naturally open, such as granite, meadow, shrubs, and burned areas. The largest ones are mostly naturally open. The cutoffs are TRPA starting points, not a published standard. The width rule matters because spaces between trees connect. On four test areas of about 990 acres, the largest opening held 45 to 100 percent of the gap area without the rule and 10 to 53 percent with it.",
     ])
     h2("Quality checks")
     bullets([
         "The processing code has automated tests that run on made-up data with known answers.",
-        "Cover and understory share were calculated twice by separate steps. Median cover was about 39 percent in one and 40 percent in the other, which skips cells with few returns. Median understory share was 0.21 in both.",
+        "Cover and understory share were calculated twice by separate steps, across every cell with data, including the 500-meter buffer. Median cover was about 39 percent in one and 40 percent in the other, which skips cells with few returns. Median understory share was 0.21 in both.",
         ELEV_BULLET,
+        "The cloud and bird check was tested on four tiles. On the tile with the most cloud, 1-meter cells above 50 meters fell from 8,419 to 42. On a tile with real trees that tall, they went from 1,341 to 1,331.",
     ])
 
     h1("Results")
@@ -154,7 +156,7 @@ def content():
            ["Canopy cover (%)", "49.4", "41.5", "+7.8", "14.3"], ["Canopy height (m)", "24.3", "21.5", "+2.8", "6.3"],
            ["Canopy bulk density (kg/m³)", "0.053", "0.076", "-0.023", "0.031"]], [2760, 1500, 1700, 1700, 1700],
           "Table 3. LiDAR and LANDFIRE 2025 where both map forest (689,905 cells)")
-    p("LiDAR classes 83 percent of cells as forest, using LANDFIRE's rule of 10 percent cover, while LANDFIRE classes 66 percent. The averages are close, but individual cells often are not: the typical cover difference is 14 percentage points in either direction. LANDFIRE is suited to landscape-scale work, and LiDAR is the better guide to a particular stand in 2022. The LANDFIRE version is also newer than the survey, so some differences may be real change.")
+    p("LiDAR classes 83 percent of cells as forest, using LANDFIRE's rule of 10 percent cover, while LANDFIRE classes 66 percent. Single cells differ more than the averages do: the typical cover difference is 14 percentage points in either direction. LANDFIRE is suited to landscape-scale work, and LiDAR is the better guide to a particular stand in 2022. The LANDFIRE version is also newer than the survey, so some differences may be real change.")
     image("f_landfire.png", 5.6, "Two histograms of LiDAR minus LANDFIRE. Cover differences center near plus 8 points and height differences near plus 3 meters, both with wide spread", "Figure 5. LiDAR minus LANDFIRE 2025, by cell. Values past each end are grouped into the last bar.")
     h2("Canopy base height")
     p("Canopy base height is the lowest height with enough fuel to carry fire into the crowns. It depends on a cutoff for how much fuel is enough. With LANDFIRE's cutoff, 82 percent of forest cells fall at the 2-meter minimum the method allows. Raising the cutoff moves cells from the bottom of the canopy to the top without settling on a believable middle.")
@@ -174,6 +176,7 @@ def content():
     bullets([
         "**No field validation yet.** No layer has been compared with field-measured trees or plots. The accuracy in Table 1 is what USGS tested for its own ground surface. It does not describe the forest layers.",
         "**The data show 2022.** Later fire, treatment, growth, and tree death are not included. Delayed mortality from the Caldor Fire may not be fully captured.",
+        "**Cover depends on how it is counted.** Thirty-meter cover is a share of laser pulses, not of ground area, and it runs higher than the average of the 1-meter cells. Choose one version before comparing cover with a cutoff, such as the 40 and 50 percent lines between open and closed canopy in the TRPA forest health standards.",
         "**Developed areas need care.** TRPA has not confirmed how completely USGS classified buildings, so some roofs may be counted as canopy. The solid surface share layer helps find them.",
         "**Extreme values can be false.** Clouds and birds can only be found where flight lines overlap, so a few may remain. A maximum height above about 60 meters is more likely to be a wire, a bird, or a cliff edge than a tree. Use the 95th percentile for canopy height.",
         "**Water and edges are incomplete.** Terrain layers cover slightly less area than canopy layers because they need nearby ground points.",
@@ -189,6 +192,7 @@ def content():
            ["sig_package", "Height statistics and terrain on the LANDFIRE grid", "30 m, Albers", "Deliver to SIG"],
            ["fuels_30m", "Cover, height, bulk density, fuel load, and base height", "30 m, UTM 10N", "Internal; do not share base height"],
            ["fuels_landfire_grid", "Fuels in LANDFIRE units and difference maps", "30 m, Albers", "Internal; do not share base height"],
+           ["vegetation", "Treetops, tree crowns, and canopy gaps in one file geodatabase", "Features, UTM 10N", "Staff only until compared with field trees"],
            ["LAZ_HAG", "Point clouds with height above ground", "Points", "Internal; source for tree mapping"],
            ["source_laz_extra", "The four tiles downloaded from USGS", "Points", "Copy into the LiDAR archive"]],
           [1960, 3500, 1500, 2400], "Table 6. Product folders")
@@ -264,7 +268,7 @@ def content():
         p(t, "Reference")
 
     p("Appendix A. Data dictionary", "Heading1", "<w:pageBreakBefore/>")
-    p("File names start with lidar2022. The 30-meter statistics and terrain layers have the same names in height_stats_30m and sig_package.")
+    p("Raster file names start with lidar2022. The 30-meter statistics and terrain layers have the same names in height_stats_30m and sig_package. The last five rows are fields of the tree and gap layers.")
     table([["Layer", "Meaning", "Units"],
            ["chm_1m", "Canopy height", "Meters"], ["dtm_1m", "Ground surface elevation", "Meters, NAVD88"], ["dsm_1m", "Top surface elevation, including buildings", "Meters, NAVD88"],
            ["slope_pct_1m, slope_1m", "Slope of the ground; 100 percent is 45 degrees", "Percent; degrees"], ["hillshade_1m", "Shaded relief of the ground", "0 to 255"],
@@ -282,7 +286,10 @@ def content():
            ["hsp_standardized, hsp_as_coded", "Slope position, equal weights and published code; high is ridge, low is valley", "Index"],
            ["tpi_150m, tpi_500m", "Elevation compared with surroundings within 150 and 500 meters", "Meters"], ["dist_water_m", "Distance to the nearest mapped stream or lake", "Meters"],
            ["cc, ch", "Canopy cover and height for fuels; 0 where cover is under 10 percent", "Percent; meters"],
-           ["cbd, cfl", "Canopy bulk density and fuel load; experimental", "kg/m³; kg/m²"], ["cbh", "Canopy base height; not for use", "Meters"]],
+           ["cbd, cfl", "Canopy bulk density and fuel load; experimental", "kg/m³; kg/m²"], ["cbh", "Canopy base height; not for use", "Meters"],
+           ["tree_id", "Number shared by a treetop and its crown", "None"], ["height_m, elev_m", "Height of the treetop above ground, and ground elevation under it", "Meters; meters, NAVD88"],
+           ["crown_m2, crown_diam_m", "Crown area seen from above, and the diameter of a circle that size", "Square meters; meters"], ["on_building", "1 where the treetop falls on a mapped building, often a roof and not a tree", "0 or 1"],
+           ["gap_id, acres", "Number of the canopy gap, largest first, and its area", "None; acres"]],
           [3100, 4460, 1800])
     p("Appendix B. Main settings", "Heading1")
     table([["Setting", "Value"], ["Working projection", "EPSG 26910; SIG package in EPSG 5070"], ["Buffer around the TRPA boundary", "500 meters"], ["Highest height kept", "80 meters"],

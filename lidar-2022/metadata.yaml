@@ -10,7 +10,7 @@ common:
     CA_SierraNevada_B22 lidar, collected by NV5 Geospatial, 2021 to 2022.
   source: >
     U.S. Geological Survey 3D Elevation Program lidar point cloud, project CA_SierraNevada_B22, work units 5 and 8.
-    Collected Nov. 12, 2021 to Aug. 25, 2022, after the 2021 Caldor Fire. Quality Level 1. Heights are NAVD88 with
+    Flown over the Basin June 2 to Aug. 24, 2022, the summer after the 2021 Caldor Fire. Quality Level 1. Heights are NAVD88 with
     GEOID18, in meters. https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SierraNevada_B22/
   accuracy: >
     The source survey's tested elevation accuracy is 5.04 cm RMSE in open areas (9.88 cm at 95 percent confidence) and
@@ -18,7 +18,7 @@ common:
     earth, not this layer. TRPA has not compared this layer with field measurements.
   use_limitations: >
     For planning and analysis. Not for navigation, engineering design, or legal boundaries. Shows conditions when the
-    lidar was flown, Nov. 2021 to Aug. 2022; later fire, treatment, growth, and tree death are not included. Areas with
+    lidar was flown, June to Aug. 2022; later fire, treatment, growth, and tree death are not included. Areas with
     no 2022 lidar, including strips along the northeast and east edges of the Basin, are NoData. Roofs that USGS did not
     classify as buildings can read as canopy in developed areas.
   tags: [LiDAR, "2022", Lake Tahoe, Tahoe Basin, TRPA, 3DEP]
