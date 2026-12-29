@@ -185,7 +185,7 @@ def content():
 
     h1("Products and recommended use")
     table([["Folder", "Contents", "Grid", "Recommended use"],
-           ["basin_1m", "Ground surface, top surface, canopy height, slope, hillshade, canopy cover, and understory share", "1 m, UTM 10N", "Share; load to SDE as listed in Table 7"],
+           ["basin_1m", "Ground surface, top surface, canopy height, slope, hillshade, canopy cover, and understory share", "1 m, UTM 10N", "Share; load to SDE as listed in Appendix C"],
            ["metrics_30m", "Cover, height, understory share, and density", "30 m, UTM 10N", "Share; use for stands and larger areas"],
            ["height_stats_30m", "Height statistics and terrain", "30 m, UTM 10N", "Share; use the gt2 layers for trees"],
            ["terrain_10m", "Elevation, slope, aspect, heat load, slope position, and distance to water", "10 m, UTM 10N", "Share"],
@@ -198,62 +198,13 @@ def content():
           [1960, 3500, 1500, 2400], "Table 6. Product folders")
     p("Files are GeoTIFF rasters with heights in meters and a NoData value of -9999, or 0 for hillshade. ArcGIS metadata with each raster gives its units, method, and limits. SIG's grid matches the LANDFIRE grid cell for cell, but SIG's rasters extend 50 kilometers past the Basin and these do not.")
 
-    h1("Expected SDE layers and map services")
-    p("This section is the plan for TRPA's databases and map server. Nothing in the 2022 columns has been loaded or published yet, except the bare earth raster, which was already in SDE.")
-    h2("SDE layers")
-    p("Rasters go to the sde_imagery database and feature classes go to sde. All are owned by SDE and use NAD83 UTM zone 10 North. Every 2010 layer stays.")
-    table([["Layer", "2010, keep", "2022, new"],
-           ["Bare earth", "DEM_BareEarth_LiDAR_2010", "DEM_BareEarth_LiDAR_2022_1M (already loaded)"],
-           ["Top surface", "None", "DSM_LiDAR_2022_1M"],
-           ["Slope, percent", "Slope_LiDAR_2010", "SlopePercent_LiDAR_2022_1M"],
-           ["Slope classes", "Slope_Reclassified", "None; the map service draws classes from percent slope"],
-           ["Hillshade", "Hillshade_LiDAR_2010", "Hillshade_LiDAR_2022_1M"],
-           ["Canopy hillshade", "Hillshade_Canopy_LiDAR_2010", "None; the map service shades the top surface"],
-           ["Canopy height", "None", "CanopyHeight_LiDAR_2022_1M"],
-           ["Canopy cover", "None", "CanopyCover2m_LiDAR_2022_1M, CanopyCover5m_LiDAR_2022_1M"],
-           ["Understory share", "None", "UnderstoryShare_LiDAR_2022_1M"],
-           ["Trees", "Trees_36in_TAO_2010", "TreeTops_LiDAR_2022, TreeCrowns_LiDAR_2022"],
-           ["Canopy gaps", "None", "CanopyGaps_LiDAR_2022"]],
-          [1560, 2900, 4900], "Table 7. Expected SDE layers by year")
-    p("The seven new rasters should add about 15 gigabytes to sde_imagery, which now holds about 300. **Slope is loaded in percent** because the 2010 slope and TRPA's slope classes are in percent. The 2010 slope has 2-meter cells. On two test areas, the median slope of the two years was within 1 point.")
-    h2("Cached map services")
-    p("The 2022 layers people will want on a map each get their own cached map service on maps.trpa.org. Canopy cover above 5 meters stays in SDE only. A cached service is drawn ahead of time as one picture, so two years in one service would cover each other and could not be turned on and off separately.")
-    table([["Layer", "2010 service, keep", "2022 service, new", "Drawn as"],
-           ["Elevation", "Tahoe_Elevation", "Tahoe_Elevation_2022_Cached", "Elevation classes"],
-           ["Slope", "Slope_Class_Cached", "Tahoe_Slope_Percent_2022_Cached", "Five slope classes"],
-           ["Hillshade", "Tahoe_Hillshade_Cached", "Tahoe_Hillshade_2022_Cached", "Gray shading"],
-           ["Canopy hillshade", "Tahoe_Canopy_Hillshade_Cached", "Tahoe_Canopy_Hillshade_2022_Cached", "Gray shading"],
-           ["Canopy height", "None", "Tahoe_Canopy_Height_2022_Cached", "Height classes"],
-           ["Canopy cover", "None", "Tahoe_Canopy_Cover_2022_Cached", "Table 2 classes"],
-           ["Understory share", "None", "Tahoe_Understory_Share_2022_Cached", "Percent classes"],
-           ["Trees", "Large_Trees_Reference", "Tahoe_Trees_2022_Cached", "Crowns and tops"],
-           ["Canopy gaps", "None", "Tahoe_Canopy_Gaps_2022_Cached", "Filled outlines"]],
-          [1130, 2900, 3480, 1850], "Table 8. Expected map services by year")
-    table([["Setting", "Value"],
-           ["Source", "The SDE layers in Table 7, not the files on the project drive"],
-           ["Tile scheme", "Web Mercator, the same as TRPA's other cached services"],
-           ["Zoom levels", "8 to 19 (1:2,311,162 to 1:1,128), the same as Tahoe_Elevation. Trees and gaps start at level 15 (1:18,056)"],
-           ["Tile format", "PNG for color classes; Mixed for shaded layers"],
-           ["Operations", "Map, Query, and Data, so a click returns the cell value or tree height. Map only for the two hillshades"],
-           ["Cache size", "Up to about 330,000 tiles and 10 gigabytes for each Basin-wide service, estimated from the 2010 canopy hillshade tiles"],
-           ["Sharing", "Public, except trees and gaps, which stay with staff until they are compared with field measurements"]],
-          [1560, 7800], "Table 9. Recommended settings for the 2022 services")
-    p("The slope service uses the same classes as the 2010 service: 0 to 5, 5 to 15, 15 to 30, 30 to 50, and over 50 percent. One-meter detail is fully drawn by level 17. Levels 18 and 19 add no detail, but they keep a layer visible when someone zooms in to a parcel.")
-    h2("Labels by year")
-    p("Every raster and service should say its year where people see it. Keep the 2010 raster names and service addresses as they are, because existing maps and apps point to them. Change the layer names and portal titles instead.")
-    bullets([
-        "**Needs a year:** the layer named Slope in Slope_Class_Cached, the layer named Trees > 36\" in Large_Trees_Reference, the layer named Terrestrial Hillshade in Tahoe_Hillshade_Cached, and the raster Slope_Reclassified. The classes in Slope_Reclassified match the 2010 slope in every one of 180,000 cells compared. Confirm that Terrestrial Hillshade draws the 2010 raster before relabeling it.",
-        "**Already labeled 2010:** the bare earth layer in Tahoe_Elevation, the canopy hillshade service, and the other 2010 rasters in Table 7.",
-        "**Pattern for all titles:** the layer, then the year and source, such as Slope in Percent, 2022 LiDAR and Slope Classes, 2010 LiDAR.",
-    ])
-
     h1("Next steps")
     bullets([
         "Finish the Basin-wide treetop, crown, and canopy gap layers and add their results to this report.",
         "Compare cover, height, and treetops with field plots measured between about 2020 and 2024.",
         "Confirm with SIG which slope position version to use, whether height statistics should include low returns, and which heat load measure its model expects.",
         "Decide how to fill the northeast and east gap.",
-        "Deliver the final files through Box, load the layers in Table 7 to SDE, and publish the services in Table 8.",
+        "Deliver the final files through Box, load the layers to SDE, and publish the map services. Appendix C has the plan.",
     ], 3)
 
     h1("References")
@@ -297,6 +248,55 @@ def content():
            ["Point classes removed from canopy", "Noise (7 and 18), buildings (6), water (9), and bridges (17)"], ["Minimum returns for a 30-meter cell", "400 for height statistics; 30 above 2 meters for gt2 layers"],
            ["Leaf mass per area", "0.225 kilograms per square meter"], ["Wood density", "400 kilograms per cubic meter, assumed"], ["Clumping and leaf projection", "0.77 and 0.5, defaults from the published method"],
            ["Code", "github.com/trpa-agency/general-purpose, folder lidar-2022"]], [3700, 5660])
+
+    p("Appendix C. SDE and map service plan", "Heading1", "<w:pageBreakBefore/>")
+    p("This appendix is the plan for TRPA's databases and map server. Nothing in the 2022 columns has been loaded or published yet, except the bare earth raster, which was already in SDE.")
+    h2("SDE layers")
+    p("Rasters go to the sde_imagery database and feature classes go to sde. All are owned by SDE and use NAD83 UTM zone 10 North. Every 2010 layer stays.")
+    table([["Layer", "2010, keep", "2022, new"],
+           ["Bare earth", "DEM_BareEarth_LiDAR_2010", "DEM_BareEarth_LiDAR_2022_1M (already loaded)"],
+           ["Top surface", "None", "DSM_LiDAR_2022_1M"],
+           ["Slope, percent", "Slope_LiDAR_2010", "SlopePercent_LiDAR_2022_1M"],
+           ["Slope classes", "Slope_Reclassified", "None; the map service draws classes from percent slope"],
+           ["Hillshade", "Hillshade_LiDAR_2010", "Hillshade_LiDAR_2022_1M"],
+           ["Canopy hillshade", "Hillshade_Canopy_LiDAR_2010", "None; the map service shades the top surface"],
+           ["Canopy height", "None", "CanopyHeight_LiDAR_2022_1M"],
+           ["Canopy cover", "None", "CanopyCover2m_LiDAR_2022_1M, CanopyCover5m_LiDAR_2022_1M"],
+           ["Understory share", "None", "UnderstoryShare_LiDAR_2022_1M"],
+           ["Trees", "Trees_36in_TAO_2010", "TreeTops_LiDAR_2022, TreeCrowns_LiDAR_2022"],
+           ["Canopy gaps", "None", "CanopyGaps_LiDAR_2022"]],
+          [1560, 2900, 4900], "Table 7. Expected SDE layers by year")
+    p("The seven new rasters should add about 15 gigabytes to sde_imagery, which now holds about 300. **Slope is loaded in percent** because the 2010 slope and TRPA's slope classes are in percent. The 2010 slope has 2-meter cells. On two test areas, the median slope of the two years was within 1 point.")
+    h2("Cached map services")
+    p("The 2022 layers people will want on a map each get their own cached map service on maps.trpa.org. Canopy cover above 5 meters stays in SDE only. A cached service is drawn ahead of time as one picture, so two years in one service would cover each other and could not be turned on and off separately.")
+    p("The slope service uses the same classes as the 2010 service: 0 to 5, 5 to 15, 15 to 30, 30 to 50, and over 50 percent. One-meter detail is fully drawn by zoom level 17. Levels 18 and 19 add no detail, but they keep a layer visible when someone zooms in to a parcel.")
+    table([["Layer", "2010 service, keep", "2022 service, new", "Drawn as"],
+           ["Elevation", "Tahoe_Elevation", "Tahoe_Elevation_2022_Cached", "Elevation classes"],
+           ["Slope", "Slope_Class_Cached", "Tahoe_Slope_Percent_2022_Cached", "Five slope classes"],
+           ["Hillshade", "Tahoe_Hillshade_Cached", "Tahoe_Hillshade_2022_Cached", "Gray shading"],
+           ["Canopy hillshade", "Tahoe_Canopy_Hillshade_Cached", "Tahoe_Canopy_Hillshade_2022_Cached", "Gray shading"],
+           ["Canopy height", "None", "Tahoe_Canopy_Height_2022_Cached", "Height classes"],
+           ["Canopy cover", "None", "Tahoe_Canopy_Cover_2022_Cached", "Table 2 classes"],
+           ["Understory share", "None", "Tahoe_Understory_Share_2022_Cached", "Percent classes"],
+           ["Trees", "Large_Trees_Reference", "Tahoe_Trees_2022_Cached", "Crowns and tops"],
+           ["Canopy gaps", "None", "Tahoe_Canopy_Gaps_2022_Cached", "Filled outlines"]],
+          [1480, 2850, 3350, 1680], "Table 8. Expected map services by year")
+    table([["Setting", "Value"],
+           ["Source", "The SDE layers in Table 7, not the files on the project drive"],
+           ["Tile scheme", "Web Mercator, the same as TRPA's other cached services"],
+           ["Zoom levels", "8 to 19 (1:2,311,162 to 1:1,128), like Tahoe_Elevation; trees and gaps from 15 (1:18,056)"],
+           ["Tile format", "PNG for color classes; Mixed for shaded layers"],
+           ["Operations", "Map, Query, and Data, so a click returns the cell value or tree height. Map only for the two hillshades"],
+           ["Cache size", "Up to about 330,000 tiles and 10 gigabytes for each Basin-wide service, estimated from the 2010 canopy hillshade tiles"],
+           ["Sharing", "Public, except trees and gaps, which stay with staff until they are compared with field measurements"]],
+          [1560, 7800], "Table 9. Recommended settings for the 2022 services")
+    h2("Labels by year")
+    p("Every raster and service should say its year where people see it. Keep the 2010 raster names and service addresses as they are, because existing maps and apps point to them. Change the layer names and portal titles instead.")
+    bullets([
+        "**Needs a year:** the layer named Slope in Slope_Class_Cached, the layer named Trees > 36\" in Large_Trees_Reference, the layer named Terrestrial Hillshade in Tahoe_Hillshade_Cached, and the raster Slope_Reclassified. The classes in Slope_Reclassified match the 2010 slope in every one of 180,000 cells compared. Confirm that Terrestrial Hillshade draws the 2010 raster first.",
+        "**Already labeled 2010:** the bare earth layer in Tahoe_Elevation, the canopy hillshade service, and the other 2010 rasters in Table 7.",
+        "**Pattern for all titles:** the layer, then the year and source, such as Slope in Percent, 2022 LiDAR and Slope Classes, 2010 LiDAR.",
+    ])
 
 
 def style(i, name, rpr="", ppr="", based="Normal", nxt=None, typ="paragraph"):

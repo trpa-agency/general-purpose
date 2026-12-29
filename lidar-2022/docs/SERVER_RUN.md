@@ -148,7 +148,7 @@ The first line is a dry run with `Vector.sde`. The second loads treetops, crowns
 
 ## 9. Cached map services
 
-Publish these from ArcGIS Pro once the SDE layers are loaded. The report lists each expected service, its source, and its settings (Tables 7 to 9). In short: one cached service for each layer and year, read from SDE, in the same Web Mercator tile scheme and zoom levels (8 to 19) as `Tahoe_Elevation`. Keep the 2010 services and their addresses, and put the year in every layer name and portal title.
+Publish these from ArcGIS Pro once the SDE layers are loaded. The report lists each expected service, its source, and its settings (Appendix C, Tables 7 to 9). In short: one cached service for each layer and year, read from SDE, in the same Web Mercator tile scheme and zoom levels (8 to 19) as `Tahoe_Elevation`. Keep the 2010 services and their addresses, and put the year in every layer name and portal title.
 
 ## Adding source tiles later
 
