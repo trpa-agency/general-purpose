@@ -47,6 +47,8 @@ lidar:
   point_metrics_use_first_returns_for_cover: true   # cover = first returns > 2 m / all first returns
   max_hag_m: 80                                     # drop returns above this (birds, noise)
   stray_returns: {min_height_m: 20, voxel_m: 2, min_cover: 100, min_overhead: 10}   # clouds, smoke, and birds seen by one flight line and not the others; src/lidar.py StrayReturns
+  # Building returns, so roofs do not count as canopy; src/roofs.py. Only tiles with a building in vegetation.buildings are checked. null = leave roofs in
+  roofs: {cell_m: 0.5, min_height_m: 2, max_rough_m: 1.2, min_seen: 0.2, grow_m: 1.5, above_m: 1.5, unmapped: {min_m2: 30, min_single: 0.6, max_height_m: 25}}
   min_ground_points_per_tile: 1000
   # 00_lidar: CHM (single GeoTIFF, folder of tiles, or ImageServer URL) -> 30 m strata rasters
   chm_source: "data/processed/chm_1m_tiles"         # default = 00a output; or a CHM file / ImageServer URL
@@ -93,7 +95,7 @@ vegetation:
   block_m: 1000                        # working block; does not change the result
   margin_m: 25                         # canopy read around each block so edge crowns are whole
   boundary: "https://maps.trpa.org/server/rest/services/Boundaries/FeatureServer/4"   # TRPA Boundary; trees and gaps outside it are left out
-  buildings: {source: "https://maps.trpa.org/server/rest/services/DataDownloader_Impervious/MapServer/1", where: "Feature='Building'"}   # sets on_building; 2019 footprints
+  buildings: {source: "https://maps.trpa.org/server/rest/services/DataDownloader_Impervious/MapServer/1", where: "Feature='Building'"}   # sets on_building and shows lidar.roofs where to look; 2019 footprints
   gaps:
     canopy_under_m: 2                  # an opening is 1 m canopy height under this
     min_width_m: 12                    # and wide enough to hold a circle this wide; without this rule most openings join into one web

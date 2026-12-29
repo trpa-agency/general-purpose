@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.lidar import NOISE_CLASSES, NONVEG_CLASSES
+from src.lidar import NOISE_CLASSES, NONVEG_CLASSES, ROOF_CLASS
 
 BIN_M = 0.25
 MAX_M = 80.0
@@ -73,6 +73,12 @@ def accumulate(a, ri, ci, h, first, ground, band):
     a["hist"] += np.bincount(cell[m] * NB + b, minlength=n * NB).reshape(nr, nc, NB).astype(np.uint32)
 
 
+def add_roofs(a, ri, ci):
+    """First returns from roofs: no canopy, but part of the area that cover is a share of."""
+    nr, nc = a["n_ret"].shape; ok = (ri >= 0) & (ri < nr) & (ci >= 0) & (ci < nc)
+    a["n_first"] += np.bincount(ri[ok] * nc + ci[ok], minlength=nr * nc).reshape(nr, nc)
+
+
 def tile_heights(args: dict) -> dict:
     """Pool entry point; never raises. args: path, bounds (native), src_epsg, grids, out, ground_class, max_hag, band, tile."""
     t0 = time.time()
@@ -111,12 +117,15 @@ def _tile(args, out):
             cls = np.asarray(pts.classification); npts += len(h)
             g = h[cls == args["ground_class"]]; n_ground += len(g); n_near += int((np.abs(g) < 5).sum())
             keep = (h > -1) & (h <= args["max_hag"]) & ~np.isin(cls, NOISE_CLASSES + NONVEG_CLASSES)
+            roof = (h > -1) & (h <= args["max_hag"]) & (cls == ROOF_CLASS) & (np.asarray(pts.return_number) == 1); rx, ry = np.asarray(pts.x)[roof], np.asarray(pts.y)[roof]
             x, y, h = np.asarray(pts.x)[keep], np.asarray(pts.y)[keep], np.clip(h[keep], 0, None)
             first, ground = np.asarray(pts.return_number)[keep] == 1, cls[keep] == args["ground_class"]
             for g, tr, r0, c0, a in work:
                 X, Y = tr.forward(x, y)
                 accumulate(a, np.floor((g["y1"] - Y) / g["g"]).astype(np.int64) - r0,
                            np.floor((X - g["x0"]) / g["g"]).astype(np.int64) - c0, h, first, ground, args["band"])
+                if len(rx):
+                    X, Y = tr.forward(rx, ry); add_roofs(a, np.floor((g["y1"] - Y) / g["g"]).astype(np.int64) - r0, np.floor((X - g["x0"]) / g["g"]).astype(np.int64) - c0)
     check_heights(n_ground, n_near)
     save = {f"{g['name']}__sig": signature(g) for g in args["grids"]}
     for g, _, r0, c0, a in work:

@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from src import rio
-from src.lidar import NOISE_CLASSES, NONVEG_CLASSES
+from src.lidar import NOISE_CLASSES, NONVEG_CLASSES, ROOF_CLASS
 from src.vegetation import _newer, _pool_job
 
 SHARES = {"cover": ("first_2m", "first"), "cover5m": ("first_5m", "first"), "midcanopy": ("mid", "above_half")}
@@ -36,6 +36,11 @@ def add_points(n, cell, h, first, band):
     for k, m in (("first", first), ("first_2m", first & (h > 2)), ("first_5m", first & (h > 5)),
                  ("above_half", h > 0.5), ("mid", (h >= band[0]) & (h < band[1]))):
         n[k] += np.bincount(cell[m], minlength=len(n[k]))
+
+
+def add_roofs(n, cell):
+    """First returns from roofs: no canopy, but part of the area that cover is a share of."""
+    n["first"] += np.bincount(cell, minlength=len(n["first"]))
 
 
 def percents(n, min_returns):
@@ -57,10 +62,15 @@ def _tile(j):
         extra = "HeightAboveGround" in list(f.header.point_format.dimension_names)
         for pts in f.chunk_iterator(5_000_000):
             h = np.asarray(pts["HeightAboveGround"] if extra else pts.z, dtype="float64")
-            keep = (h > -1) & (h <= j["max_hag"]) & ~np.isin(np.asarray(pts.classification), NOISE_CLASSES + NONVEG_CLASSES)
-            X, Y = tr.forward(np.asarray(pts.x)[keep], np.asarray(pts.y)[keep]); r, c = np.floor(y1 - Y).astype(int), np.floor(X - x0).astype(int)
-            ok = (r >= 0) & (r < nr) & (c >= 0) & (c < nc)
-            add_points(n, r[ok] * nc + c[ok], np.clip(h[keep][ok], 0, None), np.asarray(pts.return_number)[keep][ok] == 1, j["band"])
+            valid = (h > -1) & (h <= j["max_hag"]); cls, first = np.asarray(pts.classification), np.asarray(pts.return_number) == 1
+
+            def cells(m):
+                X, Y = tr.forward(np.asarray(pts.x)[m], np.asarray(pts.y)[m]); r, c = np.floor(y1 - Y).astype(int), np.floor(X - x0).astype(int); ok = (r >= 0) & (r < nr) & (c >= 0) & (c < nc)
+                return r[ok] * nc + c[ok], ok
+            keep = valid & ~np.isin(cls, NOISE_CLASSES + NONVEG_CLASSES); cell, ok = cells(keep); roof = valid & (cls == ROOF_CLASS) & first
+            add_points(n, cell, np.clip(h[keep][ok], 0, None), first[keep][ok], j["band"])
+            if roof.any():
+                add_roofs(n, cells(roof)[0])
     for k, a in percents(n, j["min_returns"]).items():
         a = a.reshape(nr, nc); a[chm == nod] = np.nan                    # edge cells that belong to the next tile, roofs, and water
         Path(j["out"][k]).parent.mkdir(parents=True, exist_ok=True)

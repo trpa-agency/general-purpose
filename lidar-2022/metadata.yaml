@@ -19,8 +19,8 @@ common:
   use_limitations: >
     For planning and analysis. Not for navigation, engineering design, or legal boundaries. Shows conditions when the
     lidar was flown, June to Aug. 2022; later fire, treatment, growth, and tree death are not included. Areas with
-    no 2022 lidar, including strips along the northeast and east edges of the Basin, are NoData. Roofs read as
-    canopy in developed areas, because the points have no building class in the tiles checked.
+    no 2022 lidar, including strips along the northeast and east edges of the Basin, are NoData. Roofs were
+    found from the points and TRPA's 2019 building map and left out of the canopy layers. Some may remain, mostly under trees.
   tags: [LiDAR, "2022", Lake Tahoe, Tahoe Basin, TRPA, 3DEP]
 
 # {title} is completed with "Lake Tahoe Basin <title>, 2022 LiDAR, <grid>".
@@ -107,7 +107,7 @@ layers:
       crown_m2: "Area of the crown seen from above, in square meters."
       crown_diam_m: "Diameter of a circle with the same area as the crown, in meters."
       elev_m: "Bare earth elevation under the treetop, in meters, NAVD88. Empty where there is no ground surface."
-      on_building: "1 where the treetop falls on a building mapped by TRPA in 2019, and 0 elsewhere. These are often roofs, not trees."
+      on_building: "1 where the treetop falls on a building mapped by TRPA in 2019, and 0 elsewhere. Most are trees over a roof. Some are parts of roofs that were not found."
   TreeCrowns_LiDAR_2022:
     title: Tree Crowns
     topic: biota

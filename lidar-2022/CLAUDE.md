@@ -48,6 +48,7 @@ Read first: `docs/LIDAR_HANDOFF.md` (state, plan, open decisions), `docs/SERVER_
 ## Design decisions (do not silently undo)
 
 - Point-based cover (first returns above 2 m over all first returns) is the product; CHM-based cover from 00_lidar is written under `_chm_` names for comparison only.
+- USGS left buildings unclassified. `src/roofs.py` finds roofs in tiles that have a building on TRPA's 2019 map and writes them as class 6 in the normalized LAZ. Their first returns still count in the area that cover is a share of; leaving them out would call a mostly roofed cell fully covered by its one tree.
 - Classes 7 and 18 dropped as noise; 6, 9, and 17 dropped from canopy metrics; returns above 80 m dropped. Clouds, smoke, and birds that USGS left as class 1 are found by comparing flight lines (`StrayReturns` in `src/lidar.py`) and written as class 7 in the normalized LAZ. Without this the first full run had more than 26,000 false trees above 50 m. A height cap alone does not work, because clouds reach down among the trees. Solid fraction (single-return share above 2 m) is written so the frame can screen roofs and rock.
 - p95 comes from a 0.5 m per-cell height histogram so tile overlaps merge exactly.
 - 00b TAO top detection uses the same smoothing and window rule as 00_lidar ITD so the two agree. TAO count is detected-tree density, not TPA.

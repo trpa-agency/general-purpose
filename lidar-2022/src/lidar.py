@@ -32,7 +32,8 @@ N_BINS = int(HIST_MAX_M / HIST_BIN_M)
 N_LOW = int(2 / HIST_BIN_M)            # bins at or below 2 m, kept apart from hist so p95 stays a canopy percentile
 NOISE_CLASSES = (7, 18)
 STRAY_CLASS = 7                      # what a return found by StrayReturns becomes in the height-normalized LAZ
-NONVEG_CLASSES = (6, 9, 17)          # building, water, bridge deck: dropped from canopy metrics when the vendor classified them
+ROOF_CLASS = 6                       # and what a return found by src/roofs.py becomes
+NONVEG_CLASSES = (6, 9, 17)          # building, water, bridge deck: never canopy. USGS left buildings unclassified, so class 6 comes from src/roofs.py
 
 
 # ---------------------------------------------------------------------------
@@ -198,12 +199,12 @@ class StrayReturns:
         return out
 
 
-def partial_current(p) -> bool:
-    """True when a tile's partial exists, carries the counts the fuels stage needs, and was made with the stray return filter."""
+def partial_current(p, roofs=False) -> bool:
+    """True when a tile's partial exists, carries the counts the fuels stage needs, and was made with the stray return filter, and the roof filter if roofs."""
     if not Path(p).exists():
         return False
     with np.load(p) as d:
-        return "n_low" in d.files and "n_stray" in d.files
+        return "n_low" in d.files and "n_stray" in d.files and (not roofs or "n_roof" in d.files)
 
 
 def _accumulate(acc, hist, low, x, y, hag, first, cls, nret, cosang, grid, band, ground_class, use_first):
@@ -229,13 +230,13 @@ def _accumulate(acc, hist, low, x, y, hag, first, cls, nret, cosang, grid, band,
     np.add.at(hist, (ri[m], ci[m], b), 1)
 
 
-def _write_normalized_inmemory(las, x, y, z, dtm, bounds, res, src, args, L, n_stray):
+def _write_normalized_inmemory(las, x, y, z, dtm, bounds, res, src, args, L, changed):
     """AOI-filtered, height-normalized copy of the tile. Keeps z and adds HeightAboveGround (float32),
     or replaces z with HAG when normalized_write_extra_dim is false. Written straight to the share.
-    A copy that is already there is kept when the tile has no stray returns to mark in it."""
+    A copy that is already there is kept when there is nothing new to mark in it."""
     import laspy
     out = Path(args["normalized_dir"]) / (src.stem + "_hag.laz")
-    if out.exists() and not n_stray:
+    if out.exists() and not changed:
         return
     dr = np.clip(((bounds[3] - y) / res).astype(int), 0, dtm.shape[0] - 1)
     dc = np.clip(((x - bounds[0]) / res).astype(int), 0, dtm.shape[1] - 1)
@@ -281,7 +282,7 @@ def _process_tile(args: dict) -> dict:
     1 m CHM, DSM, and DTM tiles, and the 30 m partial.
     args keys: path, grid (x0, y1, g, nrow, ncol), cfg_lidar, wcrs, chm_dir, partial_dir,
                scratch (or None), in_memory_max_points, normalized_dir (or None), dtm_dir (or None),
-               dsm_dir (or None), src_epsg (tile CRS; None means already in wcrs)
+               dsm_dir (or None), src_epsg (tile CRS; None means already in wcrs), buildings (polygon file, or None when none is mapped in the tile)
     Returns a small dict of stats; writes <partial_dir>/<tile>.npz and <chm_dir>/<tile>_chm1m.tif, plus DTM and DSM tiles.
     Normalized LAZ copies keep the tile's native x, y and CRS; only heights are added.
     """
@@ -298,8 +299,11 @@ def _process_tile(args: dict) -> dict:
     dtm_out = dtm_dir / (src.stem + "_dtm1m.tif") if dtm_dir else None
     dsm_dir = Path(args["dsm_dir"]) if args.get("dsm_dir") else None
     dsm_out = dsm_dir / (src.stem + "_dsm1m.tif") if dsm_dir else None
-    if partial_current(partial) and chm_out.exists() and all(p is None or p.exists() for p in (dtm_out, dsm_out)):
+    find_roofs = bool(L.get("roofs") and args.get("buildings"))
+    made = partial_current(partial) and chm_out.exists() and all(p is None or p.exists() for p in (dtm_out, dsm_out))
+    if made and partial_current(partial, find_roofs):
         return {"tile": src.name, "status": "skipped (done)", "seconds": 0}
+    # past this line, made means only the roofs are missing: the ground and surface tiles stay as they are, so nothing built from them is redone
 
     # stage locally: one network read instead of two decompression passes over the wire
     local = src
@@ -346,6 +350,9 @@ def _process_tile(args: dict) -> dict:
         f = valid & (rn == 1)
         cr = np.clip((bounds[3] - y[f]).astype(int), 0, ch - 1); cc = np.clip((x[f] - bounds[0]).astype(int), 0, cw - 1)
         np.maximum.at(dsm, (cr, cc), z[f])
+        roof = valid & (cls == ROOF_CLASS) & ((rn == 1) | (not use_first))                    # no canopy here, but still part of the area cover is a share of
+        ri, ci = np.floor((sub_grid[1] - y[roof]) / g).astype(int), np.floor((x[roof] - sub_grid[0]) / g).astype(int); ok = (ri >= 0) & (ri < sub_rows) & (ci >= 0) & (ci < sub_cols)
+        np.add.at(acc["n_first"], (ri[ok], ci[ok]), 1)
         keep = valid & ~np.isin(cls, NONVEG_CLASSES)
         x, y, hag, rn, cls, nret = x[keep], y[keep], np.clip(hag[keep], 0, None), rn[keep], cls[keep], nret[keep]
         cosang = cosang[keep]
@@ -354,13 +361,17 @@ def _process_tile(args: dict) -> dict:
         np.maximum.at(chm, (cr, cc), hag[first].astype("float32"))
         _accumulate(acc, hist, low, x, y, hag, first, cls, nret, cosang, sub_grid, band, gc, use_first)
 
-    def stray_heights(x, y, z, cls, dtm):
+    def heights_of(x, y, z, cls, dtm):
         """Height above ground, NaN for returns USGS already marked as noise."""
         r = np.clip(((bounds[3] - y) / res).astype(int), 0, dtm.shape[0] - 1); c = np.clip(((x - bounds[0]) / res).astype(int), 0, dtm.shape[1] - 1)
         return np.where(np.isin(cls, NOISE_CLASSES), np.nan, z - dtm[r, c])
 
-    n_ground = n_stray = 0
+    n_ground = n_stray = n_roof = 0
     strays = StrayReturns(bounds, L["stray_returns"], L["max_hag_m"]) if L.get("stray_returns") else None
+    roofs = None
+    if find_roofs:
+        from src.roofs import RoofReturns
+        roofs = RoofReturns(bounds, L["roofs"], args["buildings"], wepsg, L["max_hag_m"])
     max_fill = L.get("dtm_max_fill_m", 10)
     if n_pts <= args.get("in_memory_max_points", 60_000_000):
         las = laspy.read(local)                       # single decompression
@@ -375,16 +386,22 @@ def _process_tile(args: dict) -> dict:
         if strays:
             line = np.asarray(las.point_source_id); cls = np.array(cls)
             for p in parts:
-                strays.add(x[p], y[p], stray_heights(x[p], y[p], z[p], cls[p], dtm), line[p])
-            m = np.concatenate([strays.find(x[p], y[p], stray_heights(x[p], y[p], z[p], cls[p], dtm), line[p]) for p in parts])
+                strays.add(x[p], y[p], heights_of(x[p], y[p], z[p], cls[p], dtm), line[p])
+            m = np.concatenate([strays.find(x[p], y[p], heights_of(x[p], y[p], z[p], cls[p], dtm), line[p]) for p in parts])
             n_stray = int(m.sum()); cls[m] = STRAY_CLASS
-            if n_stray:
-                las.classification = cls
+        if roofs:
+            cls = np.array(cls)
+            for p in parts:
+                roofs.add(x[p], y[p], heights_of(x[p], y[p], z[p], cls[p], dtm), rn[p], nret[p])
+            m = np.concatenate([roofs.find(x[p], y[p], heights_of(x[p], y[p], z[p], cls[p], dtm)) for p in parts]) & (cls != gc)
+            n_roof = int(m.sum()); cls[m] = ROOF_CLASS
+        if n_stray or n_roof:
+            las.classification = cls
         for s in range(0, len(x), 5_000_000):
             e = s + 5_000_000
             handle_points(x[s:e], y[s:e], z[s:e], rn[s:e], cls[s:e], nret[s:e], cosang[s:e], dtm)
         if args.get("normalized_dir"):
-            _write_normalized_inmemory(las, x, y, z, dtm, bounds, res, src, args, L, n_stray)
+            _write_normalized_inmemory(las, x, y, z, dtm, bounds, res, src, args, L, n_roof if made else n_stray + n_roof)
         del las, x, y, z, cls, rn, nret, cosang
     else:                                              # chunked two-pass for very large tiles
         gx, gy, gz = [], [], []
@@ -398,11 +415,15 @@ def _process_tile(args: dict) -> dict:
             return {"tile": src.name, "status": f"no ground ({n_ground})", "seconds": time.time() - t0}
         dtm, far = _build_dtm(gx, gy, gz, bounds, res, max_fill)
         del gx, gy, gz
-        if strays:                                     # one more read, because every line has to be counted before any return is judged
+        if strays or roofs:                            # one more read, because every return has to be counted before any is judged
             with laspy.open(local) as f:
                 for pts in f.chunk_iterator(5_000_000):
                     px, py = tr.forward(np.asarray(pts.x), np.asarray(pts.y))
-                    strays.add(px, py, stray_heights(px, py, np.asarray(pts.z), np.asarray(pts.classification), dtm), np.asarray(pts.point_source_id))
+                    hh = heights_of(px, py, np.asarray(pts.z), np.asarray(pts.classification), dtm)
+                    if strays:
+                        strays.add(px, py, hh, np.asarray(pts.point_source_id))
+                    if roofs:
+                        roofs.add(px, py, hh, np.asarray(pts.return_number), np.asarray(pts.number_of_returns))
         writer = None
         if args.get("normalized_dir"):
             out_laz = Path(args["normalized_dir"]) / (src.stem + "_hag.laz"); tmp_laz = out_laz.with_suffix(".tmp.laz")
@@ -413,8 +434,10 @@ def _process_tile(args: dict) -> dict:
             for pts in f.chunk_iterator(5_000_000):
                 px, py = tr.forward(np.asarray(pts.x), np.asarray(pts.y)); cls = np.array(pts.classification)
                 if strays:
-                    m = strays.find(px, py, stray_heights(px, py, np.asarray(pts.z), cls, dtm), np.asarray(pts.point_source_id))
-                    n_stray += int(m.sum()); cls[m] = STRAY_CLASS; pts.classification = cls
+                    m = strays.find(px, py, heights_of(px, py, np.asarray(pts.z), cls, dtm), np.asarray(pts.point_source_id)); n_stray += int(m.sum()); cls[m] = STRAY_CLASS
+                if roofs:
+                    m = roofs.find(px, py, heights_of(px, py, np.asarray(pts.z), cls, dtm)) & (cls != gc); n_roof += int(m.sum()); cls[m] = ROOF_CLASS
+                pts.classification = cls
                 handle_points(px, py, np.asarray(pts.z),
                               np.asarray(pts.return_number), cls, np.asarray(pts.number_of_returns), scan_cos(pts, len(px)), dtm)
                 if writer is not None:                 # chunked path: z becomes height above ground; x, y stay native
@@ -423,19 +446,19 @@ def _process_tile(args: dict) -> dict:
                     pts.z = np.asarray(pts.z) - dtm[dr, dc]
                     writer.write_points(pts)
         if writer is not None:
-            writer.close(); tmp_laz.replace(out_laz)
+            writer.close(); tmp_laz.unlink() if made and out_laz.exists() and not n_roof else tmp_laz.replace(out_laz)
 
     # 1 m tiles are masked to the tile's own footprint so a reprojected tile's envelope slivers stay NoData
     foot = _footprint_mask(tr, native, bounds, (ch, cw))
 
     # bare earth: the DTM used for normalization, cropped to the tile, NoData beyond dtm_max_fill_m from ground
-    if dtm_out is not None:
+    if dtm_out is not None and not made:
         d = dtm[:ch, :cw].astype("float32")
         d[far[:ch, :cw] | ~foot] = nodata
         rio.write_tif(dtm_out, d, bounds[0], bounds[3], res, wepsg, nodata)
 
     # DSM: small holes filled from neighbours, NoData elsewhere
-    if dsm_out is not None:
+    if dsm_out is not None and not made:
         s = _fill_holes(np.where(np.isfinite(dsm), dsm, np.nan))
         s[~np.isfinite(s) | ~foot] = nodata
         rio.write_tif(dsm_out, s, bounds[0], bounds[3], 1, wepsg, nodata)
@@ -445,10 +468,11 @@ def _process_tile(args: dict) -> dict:
     med = ndimage.median_filter(np.where(nod, 0, chm), 3)
     chm = np.where(nod & (med > 2), med, chm); chm[chm < 0] = nodata
     chm[~foot] = nodata
-    rio.write_tif(chm_out, chm, bounds[0], bounds[3], 1, wepsg, nodata)
-    np.savez_compressed(partial, r_off=r_off, c_off=c_off, hist=hist, n_low=low, n_stray=n_stray, **acc)
+    if n_roof or not made:
+        rio.write_tif(chm_out, chm, bounds[0], bounds[3], 1, wepsg, nodata)
+    np.savez_compressed(partial, r_off=r_off, c_off=c_off, hist=hist, n_low=low, n_stray=n_stray, n_roof=n_roof, **acc)
 
-    return {"tile": src.name, "status": "ok", "points": n_pts, "ground": n_ground, "stray": n_stray, "gb": src.stat().st_size / 1e9,
+    return {"tile": src.name, "status": "ok", "points": n_pts, "ground": n_ground, "stray": n_stray, "roof": n_roof, "gb": src.stat().st_size / 1e9,
             "tile_epsg": tile_epsg, "transform_fit_mm": round(tr.fit_err_m * 1000, 3),
             "copy_seconds": round(read_s, 1), "seconds": round(time.time() - t0, 1)}
 

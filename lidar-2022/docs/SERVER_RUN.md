@@ -82,6 +82,23 @@ foreach ($stage in "tiles","merge","terrain","fuels","heights","basin1m","struct
 
 The log gives the stray returns in each tile. Expect about 14,700 in 10SGJ5610, which has a cloud over forest, and about 5,200 in 10SBJ3903. Allow 12 to 14 hours for the loop. If it stops, run the same line again and finished tiles are skipped. Then write the metadata (step 6).
 
+### Take the roofs out
+
+Buildings have no class in these points, so roofs counted as canopy in runs before Dec. 30, 2026. `tiles` now finds them and redoes only the tiles that hold a building on TRPA's 2019 map, about 370 of the 1,152. Ground and surface tiles stay as they are, so `terrain`, slope, and hillshade are not redone. Wait for any run in progress to finish, close `Vegetation_LiDAR_2022.gdb` in Pro, then test a South Lake Tahoe tile and a Tahoe City tile:
+
+```powershell
+git pull
+& $py scripts\lidar_server.py tiles --tiles USGS_LPC_CA_SierraNevada_B22_10SGJ5910,USGS_LPC_CA_SierraNevada_B22_10SGJ4639
+```
+
+Expect about 1.7 million roof returns in 10SGJ5910 and about 580,000 in 10SGJ4639. Then run the rest:
+
+```powershell
+foreach ($stage in "tiles","merge","fuels","heights","basin1m","structure1m","trees","gaps","vegetation","publish") { & $py scripts\lidar_server.py $stage; if ($LASTEXITCODE) { "STOPPED at $stage"; break } }
+```
+
+The queue line should say about 780 tiles already done. If it says 0, stop and check. Then write the metadata (step 6).
+
 ## 5b. Trees, crowns, and canopy gaps
 
 Needs `tiles` and `basin1m` finished. Try a few tiles first, then run it all:
@@ -174,7 +191,7 @@ Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heig
 - Bulk density and base height are modeled from the return profile, not measured, and are not calibrated to Tahoe plots. The method is Martin-Ducup et al. (LidarForFuel); equations and sources are in `src/fuels.py`, settings in the `fuels` block of `config.yaml`. In the published test, agreement with field data was moderate in simple stands and low in complex ones.
 - Base height is searched from 2 m up so shrubs are not read as canopy. It can never be below 2 m, while LANDFIRE's median over the Basin is about 1.1 m, so expect LiDAR to read higher. `cbh_min_height_m` changes this. `fuels_30m\cbh_threshold_trial.csv` compares base height at several density thresholds; if most cells sit at 2 m, the layer reflects the setting and should not be shared.
 - The Basin was flown June 2 to Aug. 24, 2022, from the time stamps in the points. USGS lists Nov. 12, 2021 to Aug. 25, 2022 for the whole work units. LANDFIRE has no LF2022 image service, so later disturbance shows up as a difference. LANDFIRE cover and height are class midpoints.
-- Roofs read as canopy in developed areas: three developed tiles checked on Dec. 29, 2026 have no building class (6). Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
+- Roofs: found by `src/roofs.py`, because USGS left buildings unclassified. Some remain, mostly under trees. Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
 - Changing a `fuels` setting only needs `fuels` and `publish` again, not the tiles. Tiles processed before this stage existed are redone the next time `tiles` runs.
 
 ## Tree test

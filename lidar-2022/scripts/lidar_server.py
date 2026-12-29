@@ -339,12 +339,18 @@ def stage_tiles(cfg, st, log, args):
         Path(norm).mkdir(parents=True, exist_ok=True)
     if st["scratch"]:
         Path(st["scratch"]).mkdir(parents=True, exist_ok=True)
-    jobs = [{"path": r.path, "grid": grid, "cfg_lidar": L, "wcrs": cfg["crs"]["working"], "src_epsg": int(r.epsg),
+    from src import roofs
+    epsg = rio.epsg_of(cfg["crs"]["working"]); V = cfg["vegetation"]; mapped = _map_layer(st, "buildings", [V["buildings"]] if L.get("roofs") and V["buildings"] else [], epsg, log)
+
+    def buildings(r):
+        """The building polygons when one is mapped in the tile, else None: no roofs to look for."""
+        b = (r.xmin, r.ymin, r.xmax, r.ymax); return mapped if mapped and roofs.any_in(mapped, rio.Transformer(int(r.epsg), epsg, b).bounds_dst(b)) else None
+    jobs = [{"path": r.path, "grid": grid, "cfg_lidar": L, "wcrs": cfg["crs"]["working"], "src_epsg": int(r.epsg), "buildings": buildings(r),
              "chm_dir": str(st["chm_tiles_dir"]), "dtm_dir": str(st["dtm_tiles_dir"]), "dsm_dir": str(st["dsm_tiles_dir"]),
              "partial_dir": str(st["partials"]), "scratch": st["scratch"], "in_memory_max_points": SYNTHETIC_IN_MEMORY_MAX if st["synthetic"] else L["in_memory_max_points"],
              "normalized_dir": str(norm) if norm else None} for r in sel.itertuples()]
     workers = args.workers or (2 if st["synthetic"] else int(L["workers"]))
-    done_before = sum(lidar.partial_current(Path(st["partials"]) / (Path(j["path"]).stem + ".npz")) for j in jobs)
+    done_before = sum(lidar.partial_current(Path(st["partials"]) / (Path(j["path"]).stem + ".npz"), bool(j["buildings"])) for j in jobs)
     total_gb = sel["gb"].sum()
     log.info(f"{len(jobs):,} tiles queued ({total_gb:,.1f} GB), {done_before:,} already done, {workers} workers, "
              f"normalized LAZ {'to ' + str(norm) if norm else 'off'}")
@@ -362,7 +368,7 @@ def stage_tiles(cfg, st, log, args):
             results.append(r)
             if r["status"] == "ok":
                 gb_done += r.get("gb", 0)
-                log.info(f"[{i}/{len(jobs)}] {r['tile']}: {r['points'] / 1e6:,.1f} M pts, {r['stray']:,} stray, EPSG {r['tile_epsg']} "
+                log.info(f"[{i}/{len(jobs)}] {r['tile']}: {r['points'] / 1e6:,.1f} M pts, {r['stray']:,} stray, {r['roof']:,} roof, EPSG {r['tile_epsg']} "
                          f"(fit {r['transform_fit_mm']} mm), copy {r['copy_seconds']} s, total {r['seconds']} s")
             elif "skipped" not in r["status"]:
                 log.warning(f"[{i}/{len(jobs)}] {r['tile']}: {r['status']}")
@@ -375,6 +381,7 @@ def stage_tiles(cfg, st, log, args):
     log.info(f"Tiles done: {ok} ok, {sk} skipped, {len(res) - ok - sk} other, {(time.time() - t0) / 3600:,.2f} h")
     if ok:
         q = res["stray"].dropna(); log.info(f"Stray returns left out: {q.sum():,.0f}. Tiles with more than 1,000: {(q > 1000).sum():,}; the most in one tile: {q.max():,.0f}")
+        q = res["roof"].dropna(); log.info(f"Roof returns left out of the canopy: {q.sum():,.0f}, in {(q > 0).sum():,} tiles")
     err = res[res["status"].str.startswith("error")]
     if len(err):
         log.warning(f"{len(err)} tiles errored; rerun the same command to retry them: {err['tile'].head(10).tolist()}")
