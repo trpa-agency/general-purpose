@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path[:0] = [str(HERE), str(ROOT / "scripts")]
 import build_report as br
-from build_report import bullets, h2, image, p
+from build_report import bullets, code, h2, image, p
 from write_metadata import describe
 
 TITLE = "Lake Tahoe Basin 2022 LiDAR: Technical Report"
@@ -27,7 +27,8 @@ CONFIG = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
 META = yaml.safe_load((ROOT / "metadata.yaml").read_text(encoding="utf-8"))
 SECTIONS = ["About this report", "Source data and tile selection", "Ground surface, top surface, and canopy height", "Clouds, smoke, and birds", "Roofs", "Slope, hillshade, and terrain",
             "Canopy cover, height, and understory share", "Height statistics", "Treetops and crowns", "Canopy gaps", "Ground change, 2010 to 2022", "Drainage", "Building and pavement tests",
-            "Canopy fuels and the wildfire package", "Known issues", "Run record", "How to rerun or update", "References", "Appendix A. Layer catalog and metadata", "Appendix B. Settings", "Appendix C. Largest ground change places"]
+            "Canopy fuels and the wildfire package", "Known issues", "Run record", "How to rerun or update", "References", "Appendix A. Layer catalog and metadata", "Appendix B. Settings", "Appendix C. Largest ground change places",
+            "Appendix D. Point clouds, code, and how to run it again"]
 R, tables = {}, [0]
 
 n = lambda v: f"{v:,.0f}"
@@ -55,7 +56,7 @@ def table(rows, widths, title, keep=None):
 
 def section(i):
     """Heading i of SECTIONS, with a bookmark the contents list links to."""
-    t = SECTIONS[i]; k = len(br.body); p(t if t.startswith("Appendix") else f"{i + 1}. {t}", "Heading1", "<w:pageBreakBefore/>" if t.startswith("Appendix A") else "")
+    t = SECTIONS[i]; k = len(br.body); p(t if t.startswith("Appendix") else f"{i + 1}. {t}", "Heading1", "<w:pageBreakBefore/>" if t.startswith(("Appendix A", "Appendix D")) else "")
     br.body[k] = br.body[k].replace("</w:pPr>", f'</w:pPr><w:bookmarkStart w:id="{100 + i}" w:name="s{i}"/>', 1).replace("</w:p>", f'<w:bookmarkEnd w:id="{100 + i}"/></w:p>')
 
 
@@ -78,8 +79,9 @@ BRIEF = [""]
 # Known issues: key, section, name, what it affects, state, what to do
 # ---------------------------------------------------------------------------
 ISSUES = [
-    ("gap", 1, "No 2022 data along the northeast and east edges", "Every layer except drainage. {missing} acres of land inside the TRPA boundary have no canopy data. Those tiles are not in either USGS work unit.", "Open", "Decide on another source for the gap. The 2010 LiDAR covers it."),
-    ("archive", 1, "Four tiles are missing from the TRPA archive", "Nothing in these layers. The tiles were downloaded from USGS for this work, but other users of the archive will not have them.", "Open", "Copy source_laz_extra into the archive: 11SKD4208, 11SKD4109, 11SKD4152, and 11SKC4092."),
+    ("gap", 1, "No 2022 data along the northeast and east edges", "Every layer except drainage. {missing} acres of land inside the TRPA boundary have no canopy data. Those tiles are not in any of the three USGS work units.", "Open", "Decide on another source for the gap. The 2010 LiDAR covers it."),
+    ("archive", 1, "The TRPA archive is missing 36 tiles", "Nothing in these layers. The four tiles that were needed came from USGS, but other users of the archive will not have them.", "Open", "Copy source_laz_extra into the archive: 11SKD4208, 11SKD4109, 11SKD4152, and 11SKC4092. Download the other 32 (Appendix D)."),
+    ("hag", 1, "The height-normalized point clouds come in two forms", "Anyone who opens LAZ_HAG. In the 170 largest files, Z is height above ground. In the other 982, Z is elevation and HeightAboveGround holds the height.", "Handled", "Check for the HeightAboveGround field before using a file. The processing here reads both."),
     ("grid", 1, "The 30-meter grid origin was not confirmed", "Lining up cell for cell with other modelers' 30-meter rasters. The wildfire package is not affected, because it uses LANDFIRE's grid.", "Open", "Compare the origin (730000, 4290000) with the partner grid before combining rasters. A change means rerunning every tile."),
     ("field", 6, "No layer has been checked in the field", "All forest layers. USGS tested its ground surface, not these products.", "Open", "Compare cover, height, and treetops with plots measured between about 2020 and 2024."),
     ("smooth", 2, "The ground surface was made for measuring height", "Terrain work with dtm_1m. It is lightly smoothed and filled up to 10 meters from ground points.", "By design", "Use the 2022 bare earth raster in SDE for general terrain work."),
@@ -154,7 +156,7 @@ def stat(key):
 def about():
     section(0)
     p("This report is for people who will use, check, or rerun TRPA's 2022 LiDAR layers. It records how each layer was made, what was found, how it was checked, and what is known to be wrong or uncertain. The shorter methods and results report is the better place to start for everyone else.")
-    p("Each analysis has its own section with the same parts: inputs, outputs, settings, method, results, checks, and known issues. Section 15 lists every known issue in one table. Appendix A describes every layer.")
+    p("Each analysis has its own section with the same parts: inputs, outputs, settings, method, results, checks, and known issues. Section 15 lists every known issue in one table. Appendix A describes every layer. Appendix D says where the point clouds and the code are, and how to run it again.")
     late = roofs_out("vegetation") and roofs_out("merge")
     rows = [["Analysis", "Where the numbers come from", "State"],
             ["Ground, top surface, and terrain", when("basin1m", "terrain"), "Final" if roofs_out("basin1m") else "One more run will trim false ground at survey edges"],
@@ -180,16 +182,16 @@ def source():
     p("The header of every tile in the archive was read for its extent, coordinate system, and point count. Tiles that touch the TRPA boundary or a 500-meter buffer around it were kept. The buffer keeps crowns and slope calculations whole at the edge.")
     p("The Basin sits where two UTM zones meet, so tiles come in both. Points in each tile were moved to NAD83 UTM zone 10 North as they were read. The LAZ files themselves were not changed.")
     h2("Results")
-    table([["Item", "Value"], ["Tiles in the archive", "17,464"], ["Tiles used", "1,643: 1,639 from the archive and 4 downloaded from USGS"], ["Size and points", "157.1 gigabytes; 33.2 billion points"],
+    table([["Item", "Value"], ["Tiles checked", "17,464: 17,460 in the archive and 4 downloaded from USGS"], ["Tiles used", "1,643: 1,639 from the archive and 4 downloaded from USGS"], ["Size and points", "157.1 gigabytes; 33.2 billion points"],
            ["Coordinate systems", "979 tiles in UTM zone 10 (EPSG 6339) and 664 in zone 11 (EPSG 6340)"], ["Point density", "Median 21.8 points per square meter; 10th percentile 2.7; 90th percentile 40.7"], ["Ground points", "Median 11.4 percent of points, from a sample of 25 tiles"],
            ["Tiles with land results", f"{n(t['land_tiles'])}. The rest have too few ground points, mostly because they are open lake"], ["Land inside the TRPA boundary", acres(b["land_acres"])], ["Land with canopy data", f"{acres(b['data_acres'])} ({share(100 * b['data_acres'] / b['land_acres'])})"], ["Land without data", acres(b["land_acres"] - b["data_acres"])]],
           [3000, 6360], "Tiles, points, and coverage")
-    bullets(["**The Basin was flown in summer.** USGS gives one range of dates for each work unit, Nov. 2021 to Aug. 2022. Time stamps in the points of all 1,152 land tiles show the Basin itself was flown June 2 to Aug. 24, 2022. Deciduous trees should be in leaf, except perhaps at high elevation in early June.",
+    bullets(["**The Basin was flown in summer.** USGS gives one range of dates for each work unit, and together they run from Nov. 2021 to Aug. 2022. Time stamps in the points of all 1,152 land tiles show the Basin itself was flown June 2 to Aug. 24, 2022. Deciduous trees should be in leaf, except perhaps at high elevation in early June.",
              "**Many places were flown more than once.** Of 26 tiles checked closely, 17 were flown on two or more days, up to 11 weeks apart. That overlap is what makes the cloud check in Section 4 possible.",
-             "**Four tiles were missing from the archive.** They added 347 acres of land, most of it just south of the lake."])
+             "**Thirty-six tiles never reached the archive.** Four of them were needed. They added 347 acres of land, most of it just south of the lake. Appendix D has the details."])
     h2("Checks")
     p("The move from zone 11 to zone 10 was tested in every tile and was exact to less than 0.1 millimeters. The four downloads match the file sizes USGS publishes. The ground class and height units were confirmed on a sample of 25 tiles before the first run.")
-    issues("gap", "archive", "grid")
+    issues("gap", "archive", "hag", "grid")
 
 
 def surfaces():
@@ -435,7 +437,8 @@ def fuels():
 def register():
     section(14); states = [issue_text(i[4]) for i in ISSUES]; count = lambda *s: sum(x.startswith(s) for x in states)
     p(f"This table lists all {len(ISSUES)} known issues, in the order of the sections above. **Open** means someone still has work to do. **Handled** means the processing allows for it, but users should know. **By design** means it follows from the method and will not change.")
-    p(f"**The ones that matter most:** no field check (4), canopy base height ({[i[0] for i in ISSUES].index('cbh') + 1}), treetops used as tree counts ({[i[0] for i in ISSUES].index('tops') + 1}), and the gap along the northeast and east edges (1). In all, {count('Open')} issues are open.")
+    at = {k[0]: i + 1 for i, k in enumerate(ISSUES)}
+    p(f"**The ones that matter most:** no field check ({at['field']}), canopy base height ({at['cbh']}), treetops used as tree counts ({at['tops']}), and the gap along the northeast and east edges ({at['gap']}). In all, {count('Open')} issues are open.")
     table([["No.", "Issue", "What it affects", "State", "What to do"], *[[str(k + 1), f"**{i[2]}** (Section {i[1] + 1})", issue_text(i[3]), states[k], issue_text(i[5])] for k, i in enumerate(ISSUES)]], [560, 2200, 3100, 1100, 2400], "Known issues")
 
 
@@ -456,15 +459,13 @@ def record():
     table([["Stage", "What it does", "Latest full run finished", "Minutes"], *[[s, STAGE_WORK[s], f"{date(R['runs'][s]['end'])}, {R['runs'][s]['end'][11:16]}", f"{R['runs'][s]['minutes']:.0f}" if R["runs"][s]["minutes"] >= 1 else "Under 1"] for s in order]], [1400, 4260, 2600, 1100], "Latest full run of each stage")
     p("Finished tiles are reused, so a later run can take less time than a first one." + ("" if set(STAGE_WORK) <= set(R["runs"]) else " Not yet run on the server: " + ", ".join(s for s in STAGE_WORK if s not in R["runs"]) + "."))
     v = {{"osgeo": "GDAL", "yaml": "PyYAML"}.get(k, k): x for k, x in R["packages"].items()}
-    table([["Item", "Where or what"], ["Code", "github.com/trpa-agency/general-purpose, folder lidar-2022"], ["Software", "ArcGIS Pro Python, with " + ", ".join(f"{k} {x}".strip() for k, x in v.items())], ["Logs, tile lists, and settings of each run", "run_records in the product folder"], ["Numbers in this report", "run_records/results.json"], ["Automated tests", "The tests folder. They run on made-up data with known answers"]], [3200, 6160], "Code and records")
+    table([["Item", "Where or what"], ["Code, and how to run it", "Appendix D"], ["Software", "ArcGIS Pro Python, with " + ", ".join(f"{k} {x}".strip() for k, x in v.items())], ["Logs, tile lists, and settings of each run", "run_records in the product folder"], ["Numbers in this report", "run_records/results.json"], ["Automated tests", "The tests folder. They run on made-up data with known answers"]], [3200, 6160], "Code and records")
 
 
 def rerun():
     section(16)
-    bullets(["**Settings** are all in config.yaml. Change them there, not in the code.", "**A new or replaced tile** means running preflight and then every stage. Only new tiles are processed point by point.",
-             "**A change to fuel settings** only needs fuels and publish. It takes minutes.", "**A change to the 30-meter grid origin** means rerunning every tile, about 6 to 7 hours.",
-             "**After any run,** use scripts/summarize_results.py, copy results.json into docs/report, and run build_technical_report.py. The numbers and warnings in this report update themselves. Read the results text again, because its wording was written for the numbers in this draft."])
-    p("The commands, expected values, and common errors are in docs/SERVER_RUN.md.")
+    p("Appendix D has the locations of the point clouds and the code, the commands to run, and a table of what to run after each kind of change. All settings are in config.yaml. Change them there, not in the code.")
+    p("**Updating this report.** Its numbers and warnings come from results.json, so they change by themselves after a run. The wording was written for the numbers in this draft, so read the results sections again each time.")
 
 
 def references():
@@ -555,11 +556,110 @@ def places():
           [700, 2700, 1900, 760, 1000, 1000, 1300], "Largest places to review")
 
 
+LAZ, PRODUCTS, REPO = CONFIG["lidar"]["las_dir"], CONFIG["server"]["out_root"].replace("/", "\\"), "github.com/trpa-agency/general-purpose"
+BRANCH = "Mason's-edits"            # change this, and the note on it below, once the code is merged into main
+
+
+def run_again():
+    """Counts, sizes, and dates here were checked against the archive and USGS on Dec. 30, 2026."""
+    section(21)
+    p("Everything needed to repeat this work is in three places: the point cloud archive, one GitHub folder, and one product folder. This appendix says where they are, how the points were downloaded, and how to run the code again. File counts and sizes were checked on Dec. 30, 2026.")
+    h2("Where the point clouds are")
+    table([["Points", "Where", "Files", "GB", "Used here"],
+           ["USGS work unit 5", LAZ + r"\LAZ_downloads\SierraNevada_5_2022_LAZ", "6,008", "917", "941"], ["USGS work unit 6", LAZ + r"\LAZ_downloads\SierraNevada_6_2022_LAZ", "5,601", "697", "38"], ["USGS work unit 8", LAZ + r"\LAZ_downloads\SierraNevada_8_2022_LAZ", "5,851", "678", "660"],
+           ["Tiles missing from that archive", PRODUCTS + r"\source_laz_extra", "4", "0.5", "4"], ["**Basin land tiles with height above ground**", PRODUCTS + r"\LAZ_HAG", "1,152", "215", "All"],
+           ["2018 nearshore survey", r"\\vcenter2\GIS_DATA\LiDAR\2018\Nearshore_LiDAR\Points", "723", "", "Not used"], ["2010 Basin survey", "OpenTopography, https://doi.org/10.5069/G9PN93H2. The 2010 folder on vcenter2 has a raster and contours, but no points", "", "", "Not used"]],
+          [1700, 5360, 800, 600, 900], "Point cloud locations")
+    bullets(["**Use LAZ_HAG for vegetation work.** It has only the Basin's land tiles, with height above ground already worked out. Clouds, smoke, and birds are marked as class 7, and roofs as class 6. The original tiles do not have those corrections.",
+             "**Check each LAZ_HAG file for a field named HeightAboveGround.** In 982 files it holds the height in meters, and Z is still elevation. The 170 largest files do not have the field, and their Z is the height above ground.",
+             r"**To find a tile,** open run_records\selected_tiles.gpkg in ArcGIS Pro. It shows the 1,643 tiles used, with the full path of each. The same list is in selected_tiles.csv. The end of a file name, such as 10SGJ5910, is a 1-kilometer square of the U.S. National Grid.",
+             "**Coordinates are the original ones,** so a tile is in UTM zone 10 or zone 11. Read the zone from the file. Never edit or move the original tiles."])
+    h2("How the 2022 points were downloaded")
+    bullets(["The survey is USGS project CA_SierraNevada_B22, found with the USGS LiDAR Explorer (https://apps.nationalmap.gov/lidar-explorer). Work units 5, 6, and 8 reach the Basin.",
+             f"USGS keeps a list of download links, 0_file_download_links.txt, in the folder of each work unit under https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SierraNevada_B22. The three lists were saved on July 9, 2025, with 17,496 links in all. Copies are in {LAZ}.",
+             "The notebook lidar-download/usgs_lidar_download.ipynb read each list and saved every tile, from July 10 to 18, 2025. Its last cell is the one for point clouds. Set the directory line at the top of that cell to the folder with the lists.",
+             "On Dec. 28, 2026, scripts/fetch_extra_tiles.py downloaded the four missing tiles this work needed, and checked the size of each against USGS."], 4)
+    p("**The archive is not complete.** Of the 17,496 tiles listed, 36 never arrived, all from work unit 8. Six of them touch the Basin or its buffer. Four were needed and have been downloaded. Of the other two, 11SKD4143 is all lake, and neighboring tiles cover 10SBJ3802. The notebook moves on after a failed download, and it skips a file that is already there, even a partial one. After any download, list what is missing:")
+    code(r"""
+$laz = "\\vcenter2\GIS_DATA\LiDAR\2022\LAZ"
+$have = Get-ChildItem "$laz\LAZ_downloads\SierraNevada_8_2022_LAZ" -Name
+Get-Content "$laz\0_file_download_links_SierraNevada_8_2022_LAZ.txt" |
+  Split-Path -Leaf | Where-Object { $_ -notin $have }
+""")
+    p("Run the notebook again to get the missing ones. For a few tiles, use fetch_extra_tiles.py, because it checks file sizes. List the tiles and their sizes under lidar.extra_tiles in config.yaml first.")
+    h2("Where the code is")
+    table([["Item", "Where"], ["Repository", f"https://{REPO}. It is public, so keep passwords, connection files, and data out of it"], ["Folder", "lidar-2022"], ["Branch", f"{BRANCH}. The main branch has only the early notebooks, as of Dec. 30, 2026"],
+           ["Settings", "config.yaml"], ["Full run guide", "docs/SERVER_RUN.md"], ["Products", PRODUCTS + " (the path is spelled this way)"], ["Logs, tile lists, and the settings of each run", "run_records in the product folder"]], [2800, 6560], "Code and settings")
+    table([["File or folder", "What it does"], ["scripts/lidar_server.py", "Runs every processing stage, one at a time"], ["src", "The methods, one file for each analysis: lidar.py, roofs.py, terrain.py, structure.py, heights.py, trees.py, vegetation.py, change.py, hydro.py, and fuels.py"],
+           ["scripts/write_metadata.py", "Writes ArcGIS metadata to every product, from the text in metadata.yaml"], ["scripts/summarize_results.py", "Collects the numbers for this report"], ["docs/report", "Builds this report and the methods and results report"],
+           ["scripts/load_sde.py and scripts/load_sde_features.py", "Load rasters and feature classes into SDE"], ["scripts/box_upload.py", "Checks a delivery and sends it to Box"], ["scripts/fetch_extra_tiles.py", "Downloads single tiles from USGS"], ["tests", "Automated tests on made-up data"], ["notebooks", "Early versions and tools for small areas. The Basin layers were not made with them"]], [3600, 5760], "What each part of the code does")
+    h2("What you need")
+    bullets(["A Windows computer with ArcGIS Pro and about 32 gigabytes of memory. The drainage stage also needs a Spatial Analyst license.", "Permission to read the tiles on vcenter2 and to write to the F: drive. LAZ_HAG alone takes 215 gigabytes there.",
+             "An internet connection, for TRPA's map services and LANDFIRE.", "For ground change, permission to read the 2010 bare earth in SDE. The processing never writes to SDE."])
+    h2("Set up, once")
+    p("Open PowerShell on the computer that will do the work, and go to a folder on its own disk, not a network drive.")
+    code(rf"""
+git clone -b "{BRANCH}" https://{REPO}.git
+cd general-purpose\lidar-2022
+$py = "C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3\python.exe"
+& $py -m pip install --no-deps --target .pkgs "laspy==2.7.0" "lazrs==0.8.2"
+& $py scripts\lidar_server.py all --synthetic
+""")
+    p("The fourth line adds two packages to this folder only, so the Python in ArcGIS Pro does not change. The last line tests the main stages on made-up tiles. It takes about a minute and ends with \u201cPublished to.\u201d In every new PowerShell window, go to this folder and enter the $py line again.")
+    h2("Run it")
+    p("Check the computer, read the tile headers, and try five tiles:")
+    code(r"""
+& $py scripts\lidar_server.py check
+& $py scripts\lidar_server.py preflight
+& $py scripts\lidar_server.py tiles --limit 5
+""")
+    p(r"Open the five tiles in ArcGIS Pro, from dtm_1m_tiles, dsm_1m_tiles, and chm_1m_tiles in data\processed. If they look right, run the main stages. A first full run took about 13 hours. Press Ctrl+C to stop, and enter the same lines to pick up where it left off.")
+    code(r"""
+foreach ($stage in "tiles","merge","terrain","fuels","heights","basin1m","structure1m",
+                   "trees","gaps","vegetation","publish") {
+  & $py scripts\lidar_server.py $stage
+  if ($LASTEXITCODE) { "STOPPED at $stage"; break }
+}
+""")
+    p("Ground change and drainage are separate. Run them after the main stages:")
+    code(r"""
+foreach ($stage in "change","hydro","publish") {
+  & $py scripts\lidar_server.py $stage
+  if ($LASTEXITCODE) { "STOPPED at $stage"; break }
+}
+""")
+    p("Then write the metadata and collect the numbers for the reports:")
+    code(r"""
+& $py scripts\write_metadata.py
+& $py scripts\summarize_results.py
+""")
+    p(r"To update the reports, copy results.json from run_records into docs\report and run these two lines. The technical report updates from it. Most of the methods and results report is written by hand, so check its numbers.")
+    code(r"""
+& $py docs\report\build_technical_report.py
+& $py docs\report\build_report.py
+""")
+    p("The commands for SDE and Box are in docs/SERVER_RUN.md. Those scripts only check until they are told to load or upload.")
+    h2("What to run after a change")
+    table([["What changed", "What to do", "Time"], ["A new tile", "Run check, preflight, the main stages, then change, hydro, and publish. Only new tiles are read point by point", "About an hour, plus the new tiles, change, and hydro"],
+           ["A replaced tile", r"Delete its .npz file in data\processed\point_metrics_tiles and its file in LAZ_HAG. Then do the same as for a new tile", "The same"], ["A fuel setting", "Run fuels and publish", "Minutes"], ["A tree rule", "Run trees, vegetation, and publish", "Up to 2 hours"],
+           ["A gap rule", "Run gaps, vegetation, and publish", "Under 30 minutes"], ["A ground change rule", "Run change and publish", "Not timed on the server yet"], ["Where flow lines start (hydro.stream_acres)", r"Delete the files ending in _out in data\processed\ground\hydro. Then run hydro and publish", "Not timed on the server yet"],
+           ["The 30-meter grid (lidar.grid_origin)", r"Delete the data\processed\point_metrics_tiles folder. Then run preflight and every stage", "About 13 hours"], ["Metadata text", "Edit metadata.yaml, then run scripts/write_metadata.py", "Minutes"]], [2700, 4660, 2000], "Steps and time for each kind of change")
+    h2("Use it for another survey")
+    bullets(["Tag the current code in GitHub, so the 2022 layers can always be made again.", "Copy lidar-2022 to a new folder named for the survey. Leave out data, outputs, and logs, so no 2022 tiles are reused.", "Download the points as described above. The ground must be classified, and heights must be in meters.",
+             "In config.yaml, change lidar.las_dir, lidar.extra_las_dirs, lidar.extra_tiles, lidar.normalized_dir, and server.out_root. Change the geodatabase, SDE, and Box names there too.",
+             "Replace lidar2022 in file names. It is typed in config.yaml, scripts/lidar_server.py, scripts/write_metadata.py, and src/results.py. The report builders and metadata.yaml also have text about this survey.",
+             "Use building and pavement maps from close to the survey date. The current ones are from 2019.", "Set ground_change.dem_2010 to the earlier ground surface to compare with. File and layer names there also have the years typed in.",
+             "Test on made-up tiles, then on five real ones, before the full run. The cloud check needs places that were flown more than once. The tree rules were chosen for this survey, so test them again."], 5)
+    h2("Common problems")
+    table([["What happens", "What to do"], ["It cannot read vcenter2 or F:", "Open the same folder in File Explorer, signed in as the same person. Ask for access if it does not open"], ["MemoryError while processing tiles", "In config.yaml, lower lidar.in_memory_max_points to 25000000 or lidar.workers to 2, and run the same line again"],
+           ["A file is open in another program", "Close the layer or geodatabase in ArcGIS Pro, then run publish again"], ["The 30 m grid changed", "The boundary or grid origin was edited after tiles were made. Put it back, or start the tiles over"], ["It stopped when someone signed out", "Disconnect from the server instead of signing out. Run the same line again to continue"]], [3200, 6160], "Problems and fixes")
+
+
 def build(results, out):
     R.clear(); R.update(json.loads(json.dumps(results))); br.body.clear(); br.media.clear(); tables[0] = 0
     image("logo.png", 1.5, "Tahoe Regional Planning Agency logo", jc="left", keep=False)
     p("Lake Tahoe Basin 2022 LiDAR", "Title"); p("Technical report: methods, results, known issues, and metadata for every layer", "Subtitle"); p(f"Tahoe Regional Planning Agency. Draft for review, {date(R['made'])}.", "Byline")
-    for f in (about, source, surfaces, clouds, roofs, terrain, structure, heights, trees, gaps, change, drainage, buildings, fuels, register, record, rerun, references, catalog, settings, places):
+    for f in (about, source, surfaces, clouds, roofs, terrain, structure, heights, trees, gaps, change, drainage, buildings, fuels, register, record, rerun, references, catalog, settings, places, run_again):
         f()
     br.save(out, TITLE, "2022 LiDAR technical report, draft")
 

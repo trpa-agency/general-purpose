@@ -9,7 +9,7 @@ common:
     Tahoe Regional Planning Agency. Source data: U.S. Geological Survey 3D Elevation Program,
     CA_SierraNevada_B22 lidar, collected by NV5 Geospatial, 2021 to 2022.
   source: >
-    U.S. Geological Survey 3D Elevation Program lidar point cloud, project CA_SierraNevada_B22, work units 5 and 8.
+    U.S. Geological Survey 3D Elevation Program lidar point cloud, project CA_SierraNevada_B22, work units 5, 6, and 8.
     Flown over the Basin June 2 to Aug. 24, 2022, the summer after the 2021 Caldor Fire. Quality Level 1. Heights are NAVD88 with
     GEOID18, in meters. https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/CA_SierraNevada_B22/
   accuracy: >

@@ -38,6 +38,14 @@ def bullets(items, num=1):
         p(t, "ListParagraph", f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{num}"/></w:numPr>')
 
 
+def code(lines):
+    """Commands to copy, one paragraph for each line so they paste cleanly. Kept on one page."""
+    lines = lines.strip("\n").split("\n")
+    for i, t in enumerate(lines):
+        body.append(f'<w:p><w:pPr><w:pStyle w:val="Code"/>{"<w:keepNext/>" if i < len(lines) - 1 else ""}</w:pPr><w:r><w:t xml:space="preserve">{escape(t)}</w:t></w:r></w:p>')
+    body.append('<w:p><w:pPr><w:spacing w:before="0" w:after="60"/></w:pPr></w:p>')
+
+
 def table(rows, widths, caption=None, keep=None):
     """keep=True holds the table on one page, False lets it break between rows. Short tables are held by default."""
     assert sum(widths) == W, sum(widths); last = len(rows) - 1 if (len(rows) < 13 if keep is None else keep) else 1
@@ -110,10 +118,10 @@ def content():
     p("This work gives TRPA a current base for mapping, planning, and forest health monitoring. The same points also support wildfire modeling for the Transportation Resilience Improvement Plan. That package is a side product for one project, and Appendix D describes it.")
     p("LiDAR measures distance with laser pulses from an aircraft. Some pulses reflect from leaves and branches and others reach the ground, so one survey describes both the forest and the land under it. The source is the USGS 3D Elevation Program survey of the Sierra Nevada.")
     table([["Item", "Value"],
-           ["Survey", "USGS 3D Elevation Program, project CA_SierraNevada_B22, work units 5 and 8"],
+           ["Survey", "USGS 3D Elevation Program, project CA_SierraNevada_B22, work units 5, 6, and 8"],
            ["Flown over the Basin", "June 2 to Aug. 24, 2022, by NV5 Geospatial, the summer after the 2021 Caldor Fire"],
-           ["Dates of both work units", "Nov. 12, 2021, to Aug. 25, 2022, including areas outside the Basin"],
-           ["USGS quality level", "Quality Level 1; both work units meet USGS requirements"],
+           ["Dates of the three work units", "Nov. 3, 2021, to Aug. 25, 2022, including areas outside the Basin"],
+           ["USGS quality level", "Quality Level 1; all three work units meet USGS requirements"],
            ["Tested ground elevation accuracy", "5.0 centimeters RMSE in open areas; 24.7 centimeters at the 95th percentile under vegetation"],
            ["Elevation reference", "NAVD88 heights in meters, GEOID18"],
            ["Original map projection", "NAD83(2011) UTM zones 10 North and 11 North"],
@@ -234,7 +242,7 @@ def content():
     p("Basin figures in this section cover land inside the TRPA boundary, leaving out Lake Tahoe. Smaller lakes are included and count as having no canopy. **Canopy figures were made before roofs, clouds, and birds were removed, and tree figures before roofs were.** They will be updated when the final run is finished. Buildings cover about 1 percent of the land, so the averages should change little.")
 
     h2("Coverage")
-    p("Of 204,948 acres of land, 198,388 acres (96.8 percent) have results and 6,561 acres do not. Nearly all of the gap is along the northeast and east edges. Those tiles were not found in either USGS work unit, so other data would be needed there, such as the 2010 LiDAR. Four tiles that USGS published were missing from the TRPA archive and were downloaded for this work: 11SKD4208, 11SKD4109, 11SKD4152, and 11SKC4092. They added 347 acres of land, most of it just south of the lake, and should be copied into the archive.")
+    p("Of 204,948 acres of land, 198,388 acres (96.8 percent) have results and 6,561 acres do not. Nearly all of the gap is along the northeast and east edges. Those tiles are not in any of the three USGS work units, so other data would be needed there, such as the 2010 LiDAR. Four tiles that USGS published were needed but missing from the TRPA archive, and were downloaded for this work: 11SKD4208, 11SKD4109, 11SKD4152, and 11SKC4092. They added 347 acres of land, most of it just south of the lake, and should be copied into the archive.")
 
     h2("Canopy cover and height")
     p("Median canopy cover is 43 percent. Cover is at least 40 percent on 54 percent of the land and below 10 percent on 13 percent.")
@@ -397,7 +405,7 @@ def content():
            ["Ground change", "At least 0.5 meters and 4 times the usual difference nearby; patches of 100 square meters; places of 400 square meters and 200 cubic meters. Brush means at least 70 percent covered by vegetation 1 to 6 meters tall"],
            ["Drainage", "Ponds at least 0.15 meters deep and 20 square meters are opened, by cuts up to 60 meters long and 6 meters high; blockages on mapped streams up to 80 meters long; flow lines start at 5 acres"], ["Minimum returns for a 30-meter cell", "400 for height statistics; 30 above 2 meters for gt2 layers"],
            ["Leaf mass per area", "0.225 kilograms per square meter"], ["Wood density", "400 kilograms per cubic meter, assumed"], ["Clumping and leaf projection", "0.77 and 0.5, defaults from the published method"],
-           ["Code", "github.com/trpa-agency/general-purpose, folder lidar-2022"]], [3700, 5660])
+           ["Code", "github.com/trpa-agency/general-purpose, folder lidar-2022. The technical report, Appendix D, has the steps to run it again"]], [3700, 5660])
 
     p("Appendix C. SDE and map service plan", "Heading1", "<w:pageBreakBefore/>")
     p("This appendix is the plan for TRPA's databases and map server. Nothing in the 2022 columns has been loaded or published yet, except the bare earth raster, which was already in SDE.")
@@ -506,10 +514,11 @@ def save(out, title, footer):
            + style("Heading2", "heading 2", '<w:b/><w:sz w:val="25"/>', '<w:keepNext/><w:keepLines/><w:spacing w:before="220" w:after="80"/><w:outlineLvl w:val="1"/>', nxt="Normal")
            + style("Caption", "caption", '<w:color w:val="555555"/><w:sz w:val="19"/>', '<w:keepLines/><w:spacing w:before="60" w:after="120" w:line="240" w:lineRule="auto"/>') + style("ListParagraph", "List Paragraph", "", '<w:spacing w:after="80"/>')
            + style("TableText", "Table Text", '<w:sz w:val="19"/>', '<w:spacing w:before="40" w:after="40" w:line="240" w:lineRule="auto"/>') + style("Reference", "Reference", '<w:sz w:val="20"/>', '<w:spacing w:after="80" w:line="240" w:lineRule="auto"/><w:ind w:left="360" w:hanging="360"/>')
+           + style("Code", "Code", '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:noProof/><w:sz w:val="17"/>', '<w:keepLines/><w:shd w:val="clear" w:color="auto" w:fill="EEF4FA"/><w:spacing w:before="0" w:after="0" w:line="264" w:lineRule="auto"/>')
            + '<w:style w:type="table" w:styleId="TRPA"><w:name w:val="TRPA Table"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblStyleRowBandSize w:val="1"/><w:tblBorders><w:top w:val="single" w:sz="4" w:color="B4CBE8"/><w:bottom w:val="single" w:sz="4" w:color="B4CBE8"/><w:insideH w:val="single" w:sz="4" w:color="D9E4F2"/></w:tblBorders></w:tblPr>'
            '<w:tblStylePr w:type="firstRow"><w:rPr><w:b/><w:color w:val="FFFFFF"/></w:rPr><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="003B71"/></w:tcPr></w:tblStylePr></w:style></w:styles>')
     lvl = lambda fmt, txt: f'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="{fmt}"/><w:lvlText w:val="{txt}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="450" w:hanging="300"/></w:pPr></w:lvl>'
-    num = f'{X}<w:numbering {NS}>' + "".join(f'<w:abstractNum w:abstractNumId="{i}"><w:multiLevelType w:val="singleLevel"/>{lvl(*a)}</w:abstractNum>' for i, a in ((1, ("bullet", "\u2022")), (2, ("decimal", "%1.")), (3, ("decimal", "%1.")))) + "".join(f'<w:num w:numId="{i}"><w:abstractNumId w:val="{i}"/></w:num>' for i in (1, 2, 3)) + "</w:numbering>"
+    num = f'{X}<w:numbering {NS}>' + "".join(f'<w:abstractNum w:abstractNumId="{i}"><w:multiLevelType w:val="singleLevel"/>{lvl(*a)}</w:abstractNum>' for i, a in ((1, ("bullet", "\u2022")), (2, ("decimal", "%1.")), (3, ("decimal", "%1.")), (4, ("decimal", "%1.")), (5, ("decimal", "%1.")))) + "".join(f'<w:num w:numId="{i}"><w:abstractNumId w:val="{i}"/></w:num>' for i in range(1, 6)) + "</w:numbering>"
     foot = f'{X}<w:ftr {NS}><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="{W}"/></w:tabs><w:spacing w:after="0"/></w:pPr>{runs(footer, chr(60) + "w:color w:val=" + chr(34) + "666666" + chr(34) + "/><w:sz w:val=" + chr(34) + "18" + chr(34) + "/>")}<w:r><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>'
     R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"; PR = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     rel = f'{X}{PR}' + "".join(f'<Relationship Id="{i}" Type="{R}{t}" Target="{g}"/>' for i, t, g in [("rSty", "styles", "styles.xml"), ("rNum", "numbering", "numbering.xml"), ("rFoot", "footer", "footer1.xml")] + [(f"rImg{n}", "image", f"media/image{n}.png") for n in range(1, len(media) + 1)]) + "</Relationships>"

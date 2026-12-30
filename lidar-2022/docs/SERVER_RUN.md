@@ -251,7 +251,7 @@ Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heig
 
 - Bulk density and base height are modeled from the return profile, not measured, and are not calibrated to Tahoe plots. The method is Martin-Ducup et al. (LidarForFuel); equations and sources are in `src/fuels.py`, settings in the `fuels` block of `config.yaml`. In the published test, agreement with field data was moderate in simple stands and low in complex ones.
 - Base height is searched from 2 m up so shrubs are not read as canopy. It can never be below 2 m, while LANDFIRE's median over the Basin is about 1.1 m, so expect LiDAR to read higher. `cbh_min_height_m` changes this. `fuels_30m\cbh_threshold_trial.csv` compares base height at several density thresholds; if most cells sit at 2 m, the layer reflects the setting and should not be shared.
-- The Basin was flown June 2 to Aug. 24, 2022, from the time stamps in the points. USGS lists Nov. 12, 2021 to Aug. 25, 2022 for the whole work units. LANDFIRE has no LF2022 image service, so later disturbance shows up as a difference. LANDFIRE cover and height are class midpoints.
+- The Basin was flown June 2 to Aug. 24, 2022, from the time stamps in the points. USGS lists Nov. 3, 2021 to Aug. 25, 2022 for the three whole work units. LANDFIRE has no LF2022 image service, so later disturbance shows up as a difference. LANDFIRE cover and height are class midpoints.
 - Roofs: found by `src/roofs.py`, because USGS left buildings unclassified. Some remain, mostly under trees. Check `lidar2022_solid_frac_30m.tif` (near 1 = roof or rock) in developed areas.
 - Changing a `fuels` setting only needs `fuels` and `publish` again, not the tiles. Tiles processed before this stage existed are redone the next time `tiles` runs.
 

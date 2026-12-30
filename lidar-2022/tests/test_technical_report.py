@@ -18,9 +18,20 @@ RESULTS = json.loads((ROOT / "docs" / "report" / "results.json").read_text(encod
 META = yaml.safe_load((ROOT / "metadata.yaml").read_text(encoding="utf-8"))
 
 
-def text(results, tmp_path):
-    out = tmp_path / "t.docx"; tr.build(results, out); x = zipfile.ZipFile(out).read("word/document.xml").decode("utf-8")
+CODE = r'<w:p><w:pPr><w:pStyle w:val="Code"/>.*?</w:p>'
+
+
+def xml(results, tmp_path):
+    out = tmp_path / "t.docx"; tr.build(results, out); return zipfile.ZipFile(out).read("word/document.xml").decode("utf-8")
+
+
+def plain(x):
     return unescape(re.sub(r"<[^>]+>", "", re.sub(r"</w:p>", "\n", x)))
+
+
+def text(results, tmp_path):
+    """What a reader sees, without the commands to copy."""
+    return plain(re.sub(CODE, "", xml(results, tmp_path)))
 
 
 @pytest.fixture(scope="module")
@@ -71,3 +82,54 @@ def test_drainage_changes_from_a_test_to_basin_results(tmp_path, now):
 def test_each_issue_named_in_a_section_is_in_the_register(now):
     named = {int(n) for line in re.findall(r"Known issues: (.+)", now) for n in re.findall(r"(\d+) \(", line)}
     assert named and max(named) <= len(tr.ISSUES) and named == set(range(1, len(tr.ISSUES) + 1))
+
+
+@pytest.fixture(scope="module")
+def how_to(tmp_path_factory):
+    """Appendix D: its text with the commands, and the commands alone."""
+    x = xml(RESULTS, tmp_path_factory.mktemp("how")); x = x[x.rindex("Appendix D. "):]
+    return plain(x), [plain(c).rstrip("\n") for c in re.findall(CODE, x)]
+
+
+def test_the_appendix_says_where_the_code_and_points_are(how_to, now):
+    t, L = how_to[0], yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")); assert now.count("Appendix D. ") >= 2      # in the contents list too
+    here = lambda p: str(p).replace("/", "\\")
+    for place in (L["lidar"]["las_dir"], L["server"]["out_root"], Path(L["lidar"]["normalized_dir"]).name, Path(L["lidar"]["extra_las_dirs"][0]).name, "github.com/trpa-agency/general-purpose", "selected_tiles.csv"):
+        assert here(place) in here(t), place
+    assert not re.findall(r"\d+\.\d+\.\d+\.\d+", t)                                             # the repository is public: no server addresses
+
+
+def test_every_file_stage_and_setting_the_appendix_names_exists(how_to):
+    t, code = how_to; config = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")); server = (ROOT / "scripts" / "lidar_server.py").read_text(encoding="utf-8")
+    files = {f.replace("\\", "/").rstrip(".") for f in re.findall(r"(?<![\w\\/])(?:scripts|src|docs|tests|lidar-download)[\\/][\w.\\/-]+", t)}
+    assert len(files) > 10 and not [f for f in files if not (ROOT / f).exists() and not (ROOT.parent / f).exists()]
+    known = set(re.findall(r'"(\w+)": stage_', server)) | {"all"}; runs = "\n".join(code)
+    used = set(re.findall(r"lidar_server\.py (\w+)", runs)) | {s for loop in re.findall(r"in ([^)]+)\)", runs, re.S) for s in re.findall(r'"(\w+)"', loop)}
+    assert used <= known and known - used <= {"treetest"}                                          # and no stage is left out
+    for key in re.findall(r"\b(?:lidar|server|hydro|ground_change|vegetation)\.[a-z_0-9]+\b(?!\.py)", t):
+        v = config
+        if not key.endswith(".py"):
+            for k in key.split("."):
+                assert k in v, key
+                v = v[k]
+
+
+def test_the_appendix_lists_every_file_with_the_survey_year_typed_in(how_to):
+    typed = [f"{d}/{f.name}" for d in ("src", "scripts") for f in (ROOT / d).glob("*.py") if "lidar2022" in f.read_text(encoding="utf-8") and not f.name.startswith("build_")]
+    assert len(typed) >= 3 and not [f for f in typed if f not in how_to[0].split("Use it for another survey")[1]]
+
+
+def test_commands_fit_on_the_page(how_to):
+    assert len(how_to[1]) > 12 and max(map(len, how_to[1])) <= 94
+
+
+def test_each_numbered_list_starts_at_one(tmp_path):
+    x = xml(RESULTS, tmp_path); found = [re.search(r'<w:numId w:val="(\d+)"', p) for p in re.findall(r"<w:p>.*?</w:p>", x)]; ids = [m[1] if m else None for m in found]
+    starts = [b for a, b in zip([None] + ids, ids) if b and b != a and b != "1"]          # 1 is the bullet list
+    assert len(starts) >= 3 and len(starts) == len(set(starts)), starts
+
+
+def test_the_issues_that_matter_most_have_the_right_numbers(now):
+    at = {k[0]: i + 1 for i, k in enumerate(tr.ISSUES)}; line = re.search(r"The ones that matter most: (.+)", now)[1]
+    for words, key in (("no field check", "field"), ("canopy base height", "cbh"), ("tree counts", "tops"), ("east edges", "gap")):
+        assert f"{words} ({at[key]})" in line, words
