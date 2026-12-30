@@ -200,7 +200,21 @@ The first line is a dry run with `Vector.sde`. The second loads treetops, crowns
 
 ## 9. Cached map services
 
-Publish these from ArcGIS Pro once the SDE layers are loaded. The report lists each expected service, its source, and its settings (Appendix C, Tables 8 to 10). In short: one cached service for each layer and year, read from SDE, in the same Web Mercator tile scheme and zoom levels (8 to 19) as `Tahoe_Elevation`. Keep the 2010 services and their addresses, and put the year in every layer name and portal title.
+Publish these from ArcGIS Pro once the SDE layers are loaded. The report lists each expected service, its source, and its settings (Appendix C, Tables 11 to 13). In short: one cached service for each layer and year, read from SDE, in the same Web Mercator tile scheme and zoom levels (8 to 19) as `Tahoe_Elevation`. Keep the 2010 services and their addresses, and put the year in every layer name and portal title.
+
+## 10. Send to Box
+
+```powershell
+& $py scripts\box_upload.py sig
+& $py scripts\box_upload.py sig --folder "https://trpa.app.box.com/folder/..." --upload --limit 1
+& $py scripts\box_upload.py sig --folder "https://trpa.app.box.com/folder/..." --upload
+```
+
+The first line only checks: every file is from the last run, every raster has its metadata, and canopy base height is not in it. The second sends one raster and its metadata as a trial, and the third sends the rest. Open the folder in Box and copy its address into `--folder`. The deliveries are `sig`, `trpa`, `dri`, `hydro`, and `report`, listed under `box` in `config.yaml`.
+
+- **Token.** A script cannot use the browser's sign-in. In the same browser, open https://app.box.com/developers/console. The first time, choose New App, then User, then Create, and on the Configuration tab turn on writing files under Application Scopes and save. Each time, press Generate Developer Token on that tab. The token works for an hour with your own Box access. Paste it when the script asks; it does not show, and it is never saved or logged. Box means these tokens for occasional use, so do not schedule this script.
+- **If Box does not allow the app,** add `--open` to the first line and drag the files from File Explorer into Box.
+- Files with the same content are skipped, so rerun the same command after a failure. A different file of the same name is left alone and named at the end. `--new-version` adds the new one as a version.
 
 ## Adding source tiles later
 

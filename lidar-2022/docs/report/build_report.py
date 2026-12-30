@@ -77,7 +77,7 @@ def content():
         "**The first Basin-wide tree map has about 11 million treetops.** They are 5 meters or taller. Openings of at least 0.1 acre cover about 30,700 acres, much of it naturally open.",
         "**Roofs have been taken out of the canopy.** USGS did not mark buildings, so TRPA found roofs in the points and removed them. In one South Lake Tahoe tile, average canopy cover fell from 48 to 37 percent.",
         "**Ground moved in several hundred places between 2010 and 2022.** A first comparison found 187 places that are likely grading or construction, 71 where a stream channel changed, and 14 possible slides, rockfalls, or debris flows. These are leads for staff to review.",
-        "**Water can now be traced across the ground surface.** TRPA opened culverts and other blockages in a copy of the ground surface and tested it on Wood Creek, where the mapped flow follows the creek to the lake. Flow direction, flow accumulation, and flow lines for the whole Basin come next.",
+        "**Water can now be traced across the ground surface.** TRPA opened culverts and other blockages in a copy of the ground surface and tested it on Wood Creek in Incline Village, where the mapped flow follows the creek to the lake. Flow direction, flow accumulation, and flow lines for the whole Basin come next.",
         "**Wildfire modeling has its own package.** A set of 30-meter layers was made from the same points for one project. Appendix D covers it, and explains why canopy base height should not be used.",
         "**No layer has been checked against field plots.** Cover and height are direct measurements from a high-density survey. Field comparison is still the most important next step.",
     ])
@@ -259,7 +259,7 @@ def content():
 
     h2("Drainage, test area")
     p("The drainage steps were tested on the Wood Creek watershed in Incline Village. The test opened about 330 culverts and other blockages taken from the 2010 surface and cut 270 more paths. It mapped about 21 miles of flow lines. In an earlier version, the creek left its channel above SR 28 because fill blocked a short stretch. With that fixed, the mapped flow follows the creek under the highway to the lake.")
-    image("f_flow.png", 6.3, "Two maps of flow lines on shaded ground. Left, the Wood Creek watershed from its headwaters to the lake. Right, the creek crossing SR 28 in its own channel, with smaller flow lines along streets", "Figure 8. Flow lines in the Wood Creek watershed. Wider lines drain more land. Many small lines in the neighborhood follow streets and ditches.")
+    image("f_flow.png", 6.3, "Two maps of flow lines on shaded ground. Left, the Wood Creek watershed from its headwaters to the lake. Right, the creek crossing SR 28 in its own channel, with smaller flow lines along streets", "Figure 8. Flow lines in the Wood Creek watershed, Incline Village. Wider lines drain more land. Many small lines in the neighborhood follow streets and ditches.")
 
     h2("Buildings and impervious surface, test area")
     p("**Buildings can be updated from these points.** TRPA's 2019 impervious layer maps 44,739 buildings. In a test on one South Lake Tahoe tile, the points showed roof on at least a fifth of the footprint for 664 of the 716 mapped buildings over 30 square meters, and on at least half for 506. Trees hide some roofs, and some buildings may be gone. The test also found 32 likely roofs that are not in the 2019 layer. They may be new, or the layer may have missed them.")
