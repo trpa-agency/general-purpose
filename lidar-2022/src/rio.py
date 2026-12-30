@@ -209,12 +209,12 @@ def build_vrt(vrt_path, tif_paths):
     return Path(vrt_path)
 
 
-def mosaic_cog(tif_paths, dst, nodata=-9999.0, threads=4):
+def mosaic_cog(tif_paths, dst, nodata=-9999.0, threads=4, resample="AVERAGE"):
     """One compressed, tiled GeoTIFF with overviews (COG layout) from aligned tiles. Cells are copied, not resampled.
     Returns (columns, rows, min, max, mean); the statistics are read from an overview."""
     vrt = build_vrt(Path(dst).with_suffix(".tmp.vrt"), tif_paths)
     try:
-        return to_cog(vrt, dst, nodata, threads)
+        return to_cog(vrt, dst, nodata, threads, resample)
     finally:
         vrt.unlink(missing_ok=True)
 
@@ -231,10 +231,11 @@ def dem_cog(dem, dst, kind, threads=4):
         raw.unlink(missing_ok=True)
 
 
-def to_cog(src, dst, nodata=-9999.0, threads=4):
+def to_cog(src, dst, nodata=-9999.0, threads=4, resample="AVERAGE"):
+    """resample is for the overviews only. Codes such as flow direction must use NEAREST."""
     dst = Path(dst); dst.parent.mkdir(parents=True, exist_ok=True); tmp = dst.with_name(dst.stem + ".tmp.tif")
     gdal.Translate(str(tmp), str(src), format="COG", noData=nodata,
-                   creationOptions=["COMPRESS=DEFLATE", "PREDICTOR=YES", "BIGTIFF=YES", f"NUM_THREADS={int(threads)}", "RESAMPLING=AVERAGE"])
+                   creationOptions=["COMPRESS=DEFLATE", "PREDICTOR=YES", "BIGTIFF=YES", f"NUM_THREADS={int(threads)}", f"RESAMPLING={resample}"])
     ds = gdal.Open(str(tmp)); size = (ds.RasterXSize, ds.RasterYSize); q = ds.GetRasterBand(1).ComputeStatistics(True)
     ds = None
     Path(str(tmp) + ".aux.xml").unlink(missing_ok=True)
@@ -293,6 +294,21 @@ def fetch_geoms(source: str, epsg: int, where: str = "1=1") -> list:
         geoms.append(g)
     ds = None
     return geoms
+
+
+def fetch_geoms_in(path, bounds) -> list:
+    """The shapes of a file that touch bounds, in the file's own CRS."""
+    ds = ogr.Open(str(path)); lyr = ds.GetLayer(0); lyr.SetSpatialFilterRect(*bounds)
+    return [f.GetGeometryRef().Clone() for f in lyr]
+
+
+def polygonize(mask, x0, y1, res, epsg):
+    """One multipolygon around the True cells of a small grid."""
+    ds = gdal.GetDriverByName("MEM").Create("", mask.shape[1], mask.shape[0], 1, gdal.GDT_Byte); ds.SetGeoTransform((float(x0), float(res), 0.0, float(y1), 0.0, -float(res))); band = ds.GetRasterBand(1); band.WriteArray(mask.astype("uint8"))
+    mem = ogr.GetDriverByName("Memory").CreateDataSource(""); lyr = mem.CreateLayer("p", srs(epsg), ogr.wkbPolygon); gdal.Polygonize(band, band, lyr, -1); out = ogr.Geometry(ogr.wkbMultiPolygon)
+    for f in lyr:
+        out.AddGeometry(f.GetGeometryRef())
+    return out
 
 
 def read_aoi(source: str, epsg: int, buffer_m: float = 0.0, where: str = "1=1") -> ogr.Geometry:

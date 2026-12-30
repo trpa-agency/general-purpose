@@ -107,6 +107,59 @@ vegetation:
   geodatabase: Vegetation_LiDAR_2022.gdb
   names: {tops: TreeTops_LiDAR_2022, crowns: TreeCrowns_LiDAR_2022, gaps: CanopyGaps_LiDAR_2022}
 
+ground_change:
+  # scripts/lidar_server.py change: 2022 bare earth minus 2010, and the places where the ground really moved. Explained in src/change.py.
+  dem_2010: "F:/GIS/DB_CONNECT/Raster.sde/SDE.DEM_BAREEARTH_LIDAR_2010"   # 2 m, hydro enforced; read only, copied once to the local disk
+  res_m: 2                             # the 2010 cell size
+  block_m: 3000
+  workers: 6
+  rule:
+    min_change_m: 0.5                  # smaller changes are not reported; the usual difference is 0.05 m on flat ground and 0.5 m on slopes over 30 degrees
+    noise_times: 4                     # and a change must be this many times the usual difference around it
+    min_patch_m2: 100
+    link_m: 10                         # patches this close are one site
+    min_site_m2: 400
+    min_site_m3: 200                   # cut plus fill, about 260 cubic yards
+    paved_within_m: 15
+    stream_within_m: 40
+    stands_out: 6                      # below this many times the usual difference around it, the surveys may just disagree: rubble, brush, and thick woods
+    cliff_rough_m: 0.9                 # a bank lumpier than this is rock, or trees taken for ground, and is not called
+    snow: {above_m: 2600, max_rough_m: 0.3, above_m_2010: 2500, max_rough_m_2010: 0.5, one_way: 0.9}   # a smooth bank on high ground, there in one survey, with no deposit near it. 2010 followed a late spring, so its snow reached lower
+    brush: {low_m: 1, high_m: 6, share: 0.7, stands_out: 12}   # with this much of a place under vegetation this tall, it must stand out this much. One survey can take thick alder for ground
+    earthwork: {slope_deg: 15, brush_share: 0.25}               # bare ground gentler than this, away from streams, does not move by itself
+  layers:
+    not_ground:                        # left out of the change map: buildings hide the ground, and lake level changes
+      - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_Impervious/MapServer/1", where: "Feature='Building'"}
+      - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/29", where: "FType IN (390, 436)"}   # lakes, ponds, and reservoirs; marsh (466) stays in
+      - {source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/1", where: "1=1"}
+    paved: [{source: "https://maps.trpa.org/server/rest/services/DataDownloader_Impervious/MapServer/1", where: "Feature<>'Trail'"}]
+    streams: [{source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/30", where: "1=1"}]
+    lake_tahoe: [{source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/1", where: "1=1"}]
+  geodatabase: GroundChange_LiDAR_2010_2022.gdb
+  name: GroundChange_LiDAR_2010_2022
+
+hydro:
+  # scripts/lidar_server.py hydro: hydro-enforced bare earth, flow direction, flow accumulation, and flow lines. Explained in src/hydro.py. Needs Spatial Analyst.
+  watersheds: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/5"
+  buffer_m: 150                        # ground kept around each watershed so its ridge is inside
+  block_m: 2000
+  workers: 6
+  stream_acres: 5                      # a flow line starts where this much land drains to it
+  rule:
+    min_cut_m: 0.5                     # a 2010 culvert cut is at least this deep, and 2022 still has the fill
+    min_cut_m2: 8                      # and this large, with half of that on pavement
+    max_cut_width_m: 12
+    stream_within_m: 15                # this close to a mapped stream, a 2010 cut needs no pavement,
+    stream_cut_m: 0.3                  # may run on where it is only this deep,
+    stream_cut_length_m: 80            # is at most this long,
+    stream_fill_m2: 1000               # and has no more fill than this along the stream within 100 m. Otherwise the creek was moved, as on the Upper Truckee
+    min_depth_m: 0.15                  # ponds shallower than this, or smaller than min_pond_m2, are filled and not cut
+    min_pond_m2: 20
+    max_length_m: 60                   # longest cut through a fill
+    max_height_m: 6                    # tallest fill cut through
+  geodatabase: Hydro_LiDAR_2022.gdb
+  name: FlowLines_LiDAR_2022
+
 structure_1m:
   # scripts/lidar_server.py structure1m: canopy cover and understory share for each 1 m cell. Same definitions as metrics_30m; see src/structure.py.
   # After changing min_returns, delete data/processed/structure_1m so the tiles are made again.
@@ -139,6 +192,10 @@ sde_load:
     - {source: lidar2022_cover5m_1m.tif, name: CanopyCover5m_LiDAR_2022_1M}
     - {source: lidar2022_midcanopy_1m.tif, name: UnderstoryShare_LiDAR_2022_1M}
     - {source: lidar2022_dtm_1m.tif, name: DTM_LiDAR_2022_1M, load: false, why: "SDE already has DEM_BareEarth_LiDAR_2022_1M, which matches within centimeters and has fewer gaps"}
+    - {folder: hydro, source: lidar2022_dtm_hydro_1m.tif, name: DEM_BareEarth_HydroEnforced_LiDAR_2022_1M}
+    - {folder: hydro, source: lidar2022_flowdir_1m.tif, name: FlowDirection_LiDAR_2022_1M, pyramid: NEAREST}      # codes, which must not be averaged
+    - {folder: hydro, source: lidar2022_flowacc_1m.tif, name: FlowAccumulation_LiDAR_2022_1M}
+    - {folder: ground_change, source: lidar_ground_change_2010_2022_2m.tif, name: GroundChange_LiDAR_2010_2022_2M}
 
 sde_load_features:
   # scripts/load_sde_features.py: vegetation feature classes into the vector database
@@ -146,7 +203,7 @@ sde_load_features:
   owner: sde
   read_connection: "F:/GIS/DB_CONNECT/Vector.sde"    # dry run only. The connection used for loading is given with --connection
   grant_view_to: []
-  features: [TreeTops_LiDAR_2022, TreeCrowns_LiDAR_2022, CanopyGaps_LiDAR_2022]
+  features: [TreeTops_LiDAR_2022, TreeCrowns_LiDAR_2022, CanopyGaps_LiDAR_2022, FlowLines_LiDAR_2022, GroundChange_LiDAR_2010_2022]
 
 terrain:
   # scripts/lidar_server.py terrain: predictors from the 1 m DTM, averaged to res_m, on the same origin as the 30 m grid

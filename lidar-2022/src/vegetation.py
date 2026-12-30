@@ -204,11 +204,13 @@ def replace_folder(new, path, wait_s=60):
 
 
 def _layer(ds, name, kind, epsg, fields):
-    """fields: [(name, 'int' | 'short' | 'float')]"""
+    """fields: [(name, 'int' | 'short' | 'float' | 'text')]"""
     lyr = ds.CreateLayer(name, rio.srs(epsg), kind)
     for f, t in fields:
-        d = ogr.FieldDefn(f, ogr.OFTReal if t == "float" else ogr.OFTInteger)
-        if t != "int":
+        d = ogr.FieldDefn(f, {"float": ogr.OFTReal, "text": ogr.OFTString}.get(t, ogr.OFTInteger))
+        if t == "text":
+            d.SetWidth(60)
+        elif t != "int":
             d.SetSubType(ogr.OFSTFloat32 if t == "float" else ogr.OFSTInt16)
         lyr.CreateField(d)
     return lyr

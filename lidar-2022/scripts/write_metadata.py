@@ -41,7 +41,7 @@ def describe(M: dict, folder: str, stem: str) -> dict:
              "LANDFIRE is newer than the lidar, so some differences may be real change."}
     else:
         raise KeyError(f"{folder}/{stem} has no entry in metadata.yaml")
-    d["short"] = d["title"]; d["title"] = f"Lake Tahoe Basin {d['title']}, 2022 LiDAR" + (f", {F['grid']}" if F.get("grid") else "")
+    d["short"] = d["title"]; d["title"] = f"Lake Tahoe Basin {d['title']}, {F.get('years', '2022 LiDAR')}" + (f", {F['grid']}" if F.get("grid") and not d.get("fields") else "")
     warn = M["status_text"][d["status"]] + " " if d.get("status") else ""
     if d.get("status"):
         d["title"] = f"{d['title']} ({d['status']})"
@@ -127,15 +127,13 @@ def apply(target: str, xml_text: str) -> None:
 def published_layers(M: dict, pub: Path, folder: str) -> list:
     """[(name in metadata.yaml, what ArcGIS opens, date it was made)] for one published folder."""
     F = M["folders"][folder]
-    if not F.get("geodatabase"):
-        return [(p.stem, p, dt.datetime.fromtimestamp(p.stat().st_mtime)) for p in sorted((pub / folder).glob("*.tif"))]
-    gdb = pub / folder / F["geodatabase"]
-    if not gdb.exists():
-        return []
+    rasters = [(p.stem, p, dt.datetime.fromtimestamp(p.stat().st_mtime)) for p in sorted((pub / folder).glob("*.tif"))]
+    if not F.get("geodatabase") or not (gdb := pub / folder / F["geodatabase"]).exists():
+        return rasters
     from osgeo import ogr
     ogr.UseExceptions()
-    made = dt.datetime.fromtimestamp((pub / folder / "vegetation_summary.csv").stat().st_mtime); ds = ogr.Open(str(gdb))      # the geodatabase's own date changes when metadata is written
-    return [(ds.GetLayer(i).GetName(), gdb / ds.GetLayer(i).GetName(), made) for i in range(ds.GetLayerCount())]
+    made = dt.datetime.fromtimestamp(next((pub / folder).glob("*_summary.csv")).stat().st_mtime); ds = ogr.Open(str(gdb))      # the geodatabase's own date changes when metadata is written
+    return rasters + [(ds.GetLayer(i).GetName(), gdb / ds.GetLayer(i).GetName(), made) for i in range(ds.GetLayerCount())]
 
 
 def run_details(published: Path) -> str:

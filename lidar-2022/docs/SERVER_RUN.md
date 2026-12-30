@@ -82,9 +82,13 @@ foreach ($stage in "tiles","merge","terrain","fuels","heights","basin1m","struct
 
 The log gives the stray returns in each tile. Expect about 14,700 in 10SGJ5610, which has a cloud over forest, and about 5,200 in 10SBJ3903. Allow 12 to 14 hours for the loop. If it stops, run the same line again and finished tiles are skipped. Then write the metadata (step 6).
 
-### Take the roofs out
+### Take the roofs out, and trim the tile edges
 
-Buildings have no class in these points, so roofs counted as canopy in runs before Dec. 30, 2026. `tiles` now finds them and redoes only the tiles that hold a building on TRPA's 2019 map, about 370 of the 1,152. Ground and surface tiles stay as they are, so `terrain`, slope, and hillshade are not redone. Wait for any run in progress to finish, close `Vegetation_LiDAR_2022.gdb` in Pro, then test a South Lake Tahoe tile and a Tahoe City tile:
+Buildings have no class in these points, so roofs counted as canopy in runs before Dec. 30, 2026. `tiles` now finds them and redoes only the tiles that hold a building on TRPA's 2019 map, about 370 of the 1,152. The points are not read again for the rest.
+
+`tiles` also trims the bare earth tiles to where there are points. Before, a tile's ground was filled up to 10 m past its last point. Where the survey was cut on a slant, that fill covered the next tile's real ground with a flat band about 10 m wide. The longest one crosses about 5 km of land near Crystal Bay and Incline Village and ends in a false step, usually about 2 m and at most 6 m. Others follow the outer edge of the survey. They are in the 1 m bare earth, slope, and hillshade and in the terrain layers for SIG. `terrain` and everything after it has to run again.
+
+Wait for any run in progress to finish, close `Vegetation_LiDAR_2022.gdb` in Pro, then test a South Lake Tahoe tile and a Tahoe City tile:
 
 ```powershell
 git pull
@@ -94,10 +98,10 @@ git pull
 Expect about 1.7 million roof returns in 10SGJ5910 and about 580,000 in 10SGJ4639. Then run the rest:
 
 ```powershell
-foreach ($stage in "tiles","merge","fuels","heights","basin1m","structure1m","trees","gaps","vegetation","publish") { & $py scripts\lidar_server.py $stage; if ($LASTEXITCODE) { "STOPPED at $stage"; break } }
+foreach ($stage in "tiles","merge","terrain","fuels","heights","basin1m","structure1m","trees","gaps","vegetation","publish") { & $py scripts\lidar_server.py $stage; if ($LASTEXITCODE) { "STOPPED at $stage"; break } }
 ```
 
-The queue line should say about 780 tiles already done. If it says 0, stop and check. Then write the metadata (step 6).
+The queue line should say about 780 tiles already done. If it says 0, stop and check. Near the end, `tiles` should say the bare earth was trimmed. Then write the metadata (step 6).
 
 ## 5b. Trees, crowns, and canopy gaps
 
@@ -111,7 +115,7 @@ foreach ($stage in "trees","gaps","vegetation","publish") { & $py scripts\lidar_
 - `trees` reads every height-normalized tile on F: into a 0.5 m canopy model on the local disk, then finds treetops and crowns in 1 km blocks. This is the long stage, and the log gives a time estimate from the third tile on. Stop it with Ctrl+C at any time; finished tiles and blocks are kept.
 - `gaps` finds openings in the 1 m canopy height and logs how many there are by size. Rerun it after changing `vegetation.gaps` in `config.yaml`.
 - `vegetation` checks that no tree is in twice, writes `vegetation_summary.csv`, and saves one file geodatabase. It is built in memory, so allow about 5 GB.
-- `publish` copies the geodatabase to `vegetation` on F:. Close it in ArcGIS Pro first.
+- `publish` copies the geodatabase to `vegetation` on F:. Close it in ArcGIS Pro first. If a raster on F: is open somewhere, `publish` copies everything else, tries that one again after a minute, and names it if it is still open.
 
 A tree belongs to the block its top falls in, and every block sees 25 m of canopy past its edge, so the result is the same as one Basin-wide run. Boundary, building, and water polygons are fetched once into `data\processed\vegetation`; delete a file there to fetch it again.
 
@@ -128,6 +132,37 @@ Writes `lidar2022_cover_1m`, `lidar2022_cover5m_1m`, and `lidar2022_midcanopy_1m
 
 Height at 1 m is the canopy height raster. The fuel layers and height statistics stay at 30 m, because one square meter does not hold enough returns for them.
 
+## 5d. Ground change, 2010 to 2022
+
+Needs `basin1m` finished after the tile edges are trimmed. It uses the bare earth, and the canopy height to tell brush from slides. It is not part of `all`, and it should not hold up the SIG delivery.
+
+```powershell
+& $py scripts\lidar_server.py change --limit 12
+& $py scripts\lidar_server.py change
+```
+
+- The first run copies `SDE.DEM_BAREEARTH_LIDAR_2010` (2 m, 2.4 GB) from `Raster.sde` to `data\processed\ground\dem2010.tif`. It only reads SDE. If the copy does not move, make a GeoTIFF of that raster some other way and give its path as `ground_change.dem_2010` in `config.yaml`.
+- The survey offset is measured in 250 m squares and taken out. Expect about 0.2 m west and 0.4 m north in the log. The 2010 raster was joined from rectangles that sit exactly 1 m apart, so the log also lists four positions, such as (0, 0) and (1, -1), and how much of the Basin is in each. Next to a seam, each cell takes the position that fits best. `offsets.npy` is kept for `hydro`.
+- A cell counts as changed at 0.5 m or more and at least 4 times the usual difference around it. Inside a very large earthwork, the usual difference for that slope is used instead, or the site would hide itself. Settings are under `ground_change.rule`.
+- Expect about 800 places. A run on the workstation gave 187 likely grading, 71 stream, 14 slide or debris flow, 27 other, 87 likely snow, and 420 uncertain. The largest should be 38.8745, -119.9871, about 20 acres.
+- `kind` is a first guess from slope, shape, vegetation, paving, and streams. Nobody has checked it. `staff_review` is empty for that purpose. Two kinds are there so false ones can be set aside: `Likely snow in one survey` and `Uncertain, cliff, brush, or rough ground`. Most of the uncertain ones are alder thickets that one survey took for ground. `times_usual` says how far a place stands out from what is around it.
+- The 2010 raster has culverts cut through roads and the 2022 one does not. Those narrow cuts are taken out of the places, but they still show in the raster as thin lines of false fill.
+
+## 5e. Hydro-enforced ground, flow direction, accumulation, and flow lines
+
+Needs `basin1m` finished and a Spatial Analyst license on the server. The stage checks for the license first and stops with a plain message if there is none. Try the two smallest watersheds, then run it all:
+
+```powershell
+& $py scripts\lidar_server.py hydro --limit 2
+foreach ($stage in "hydro","publish") { & $py scripts\lidar_server.py $stage; if ($LASTEXITCODE) { "STOPPED at $stage"; break } }
+```
+
+- Runs one TRPA watershed at a time, 64 in all, so stop it with Ctrl+C at any time and rerun the same command. Finished watersheds are kept in `data\processed\ground\hydro`.
+- Road fills are opened where the 2010 raster has a culvert cut in on pavement, then along the easiest path out of what still ponds. That path follows any channel the 2010 raster shows open. A short blockage on a mapped stream is opened too, unless there is more than 1,000 square meters of fill along that stream nearby, which means the creek was moved. Settings are under `hydro.rule`.
+- `stream_acres` sets where a flow line starts, 5 acres by default. After changing it, delete the `_out` files in that folder and rerun.
+- Where 2022 has no ground, 2010 fills it. That is mostly the northeast edge, where Incline, Third, and Wood Creeks start. The log gives the acres.
+- Flow stops at Lake Tahoe. Other lakes are flat, and lines run through them.
+
 ## 6. Metadata
 
 After `publish` finishes:
@@ -137,7 +172,7 @@ After `publish` finishes:
 & $py scripts\write_metadata.py
 ```
 
-The dry run lists every layer, 106 rasters and 3 feature classes, and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every layer on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
+The dry run lists every layer, 106 rasters and 3 feature classes, or 110 and 5 once `change` and `hydro` are published, and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every layer on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
 
 ## 7. Load the 1 m rasters to sde_imagery
 
@@ -152,7 +187,7 @@ This is a dry run: it checks the files, the database, the login, and the free sp
 & $py scripts\load_sde.py --connection C:\path\to\your_sde_imagery.sde --load
 ```
 
-It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, top surface, slope in percent, hillshade, canopy cover above 2 m and 5 m, and understory share. The bare earth is left out because `SDE.DEM_BareEarth_LiDAR_2022_1M` already matches it, and slope in degrees because `SDE.SLOPE_LIDAR_2010` is in percent. The 2010 rasters stay as they are. Each raster is copied with pyramids and statistics, compared with its source cell by cell in 24 random blocks, and given its metadata. The script never overwrites or deletes: a name that is taken by a different raster is reported and left alone. Rerun the same command after a failure.
+It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, top surface, slope in percent, hillshade, canopy cover above 2 m and 5 m, and understory share. The bare earth is left out because `SDE.DEM_BareEarth_LiDAR_2022_1M` already matches it, and slope in degrees because `SDE.SLOPE_LIDAR_2010` is in percent. The 2010 rasters stay as they are. The hydro and ground change rasters are on the list too, and are skipped until they have been made. Each raster is copied with pyramids and statistics, compared with its source cell by cell in 24 random blocks, and given its metadata. The script never overwrites or deletes: a name that is taken by a different raster is reported and left alone. Rerun the same command after a failure.
 
 ## 8. Load the feature classes to sde
 
@@ -161,7 +196,7 @@ It loads the rasters listed under `sde_load` in `config.yaml`: canopy height, to
 & $py scripts\load_sde_features.py --load --connection C:\path\to\your_sde.sde
 ```
 
-The first line is a dry run with `Vector.sde`. The second loads treetops, crowns, and gaps with the same rules as the rasters: it checks counts, column totals, and 500 random shapes against the source, adds an index on the id and the metadata, and never overwrites or deletes. Crowns are the heavy layer. To leave them on F:, name the other two with `--only`.
+The first line is a dry run with `Vector.sde`. The second loads treetops, crowns, and gaps, plus flow lines and ground change places once they have been made, with the same rules as the rasters: it checks counts, column totals, and 500 random shapes against the source, adds an index on the id and the metadata, and never overwrites or deletes. Crowns are the heavy layer. To leave them on F:, name the other two with `--only`.
 
 ## 9. Cached map services
 
@@ -182,6 +217,8 @@ List USGS tiles in `lidar.extra_tiles` and run `& $py scripts\fetch_extra_tiles.
 - `height_stats_30m`: height statistics from non-ground returns on our 30 m grid, plus 30 m terrain. `all_` layers use every non-ground return, including unclassified returns at ground level; `gt2_` layers use returns at 2 m and above. Each has mean, median, sd, cv, max, skew, kurt, p10, p25, p75, and p90. Also cover above 2 m, understory share (returns at 2 to 8 m over returns above 0.5 m), elevation, slope, aspect, heat load index, and hierarchical slope position.
 - `sig_package`: the same layers for SIG, computed from the points on their grid, not resampled. The grid is `heights.sig_grid`: LANDFIRE's 30 m grid by default, or the path to a SIG raster to copy its cells and extent.
 - `vegetation`: `Vegetation_LiDAR_2022.gdb` with `TreeTops_LiDAR_2022`, `TreeCrowns_LiDAR_2022` (same `tree_id`), and `CanopyGaps_LiDAR_2022`, plus `vegetation_summary.csv`. Preliminary until compared with field trees. A treetop is a canopy peak, not a stem.
+- `ground_change`: `lidar_ground_change_2010_2022_2m.tif` (meters, positive is higher in 2022), `GroundChange_LiDAR_2010_2022.gdb` with one outline for each place that changed, and `ground_change_summary.csv`. For screening until staff check the places.
+- `hydro`: `lidar2022_dtm_hydro_1m.tif` (for drainage work only), `lidar2022_flowdir_1m.tif` (ArcGIS D8 codes), `lidar2022_flowacc_1m.tif` (cells, each 1 square meter), `Hydro_LiDAR_2022.gdb` with `FlowLines_LiDAR_2022`, and `flow_lines_summary.csv`.
 - `run_records`: preflight summary, tile index, tile logs, and the config used.
 
 Rasters are EPSG 26910 except `fuels_landfire_grid` and `sig_package`, with heights in the delivery's vertical datum (expected NAVD88 GEOID18, metres; confirm for the metadata).

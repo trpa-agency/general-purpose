@@ -44,7 +44,7 @@ def numbers(path: str) -> dict:
 def shapes(path: str, ids: list) -> dict:
     """{id: (x, y, area)} for the features with these ids."""
     import arcpy
-    key = next(f.name for f in arcpy.ListFields(path) if f.name.lower() in ("tree_id", "gap_id"))
+    key = next(f.name for f in arcpy.ListFields(path) if f.name.lower() in ("tree_id", "gap_id", "line_id", "site_id"))
     with arcpy.da.SearchCursor(path, [key, "SHAPE@XY", "SHAPE@AREA"], f"{key} IN ({','.join(map(str, ids))})") as cur:
         return {k: (*xy, a) for k, xy, a in cur}
 
@@ -75,7 +75,10 @@ def main(argv=None):
     import write_metadata as wm
     from load_sde import check_target
     M = load_config("metadata.yaml"); t, problems = check_target(conn, S, log, "feature classes"); local = t["database"] is None
-    made = {name: (str(path), when) for name, path, when in wm.published_layers(M, pub, "vegetation")}
+    made, home = {}, {}
+    for folder in ("vegetation", "hydro", "ground_change"):
+        for name, path, when in wm.published_layers(M, pub, folder):
+            made[name] = (str(path), when); home[name] = folder
     if local:
         taken = {n.upper(): n for n in S["features"] if arcpy.Exists(f"{conn}\\{n}")}
     else:
@@ -84,9 +87,11 @@ def main(argv=None):
     for name in S["features"]:
         if args.only and name.lower() not in {o.lower() for o in args.only}:
             continue
+        if name not in made and name in (cfg["hydro"]["name"], cfg["ground_change"]["name"]):      # made after the main set, so it does not hold up the rest
+            log.info(f"skip  {name}: not made yet"); continue
         if name not in made:
             problems.append(f"{name} is not in {pub / 'vegetation'}; run trees, gaps, vegetation, and publish first"); continue
-        wm.describe(M, "vegetation", name); n = int(arcpy.management.GetCount(made[name][0])[0]); jobs.append(name)
+        wm.describe(M, home[name], name); n = int(arcpy.management.GetCount(made[name][0])[0]); jobs.append(name)
         log.info(f"ready {name}: {n:,} features, made {made[name][1]:%b %d %H:%M}" + (f" (name exists as {taken[name.upper()]})" if name.upper() in taken else ""))
     if jobs and not local and t["free_gb"]:
         need = 6 * sum(p.stat().st_size for p in Path(made[jobs[0]][0]).parent.iterdir()) / 1e9          # shapes take more room in SQL Server, plus indexes
@@ -114,10 +119,10 @@ def main(argv=None):
             if wrong:
                 raise IOError(f"does not match its source: {wrong}")
             good = True; log.info(f"{name}: matches the source")
-            key = "gap_id" if name == cfg["vegetation"]["names"]["gaps"] else "tree_id"
+            key = {cfg["vegetation"]["names"]["gaps"]: "gap_id", cfg["hydro"]["name"]: "line_id", cfg["ground_change"]["name"]: "site_id"}.get(name, "tree_id")
             if not any(i.fields and i.fields[0].name.lower() == key for i in arcpy.ListIndexes(dst)):          # makes joining crowns to treetops quick
                 arcpy.management.AddIndex(dst, key, f"IX_{name.split('_')[0]}_{key}")
-            wm.apply(dst, wm.build_xml(M, "vegetation", name, when, details))
+            wm.apply(dst, wm.build_xml(M, home[name], name, when, details))
             for who in S.get("grant_view_to") or []:
                 if not local:
                     arcpy.management.ChangePrivileges(dst, who, "GRANT", "AS_IS")

@@ -36,6 +36,10 @@ folders:
   # feature classes: no grid in the title, and the geodatabase and field list below
   vegetation: {geodatabase: Vegetation_LiDAR_2022.gdb, crs: NAD83 UTM Zone 10N, how: "Clipped to the TRPA boundary."}
 
+  # rasters and feature classes in one folder
+  ground_change: {grid: 2 meter, years: "2010 to 2022 LiDAR", geodatabase: GroundChange_LiDAR_2010_2022.gdb, crs: NAD83 UTM Zone 10N, how: "The 1 m 2022 bare earth was averaged to the 2 m cells of TRPA's 2010 bare earth (DEM_BareEarth_LiDAR_2010). The small offset between the two surveys was measured in 250 m squares and taken out before subtracting, including parts of the 2010 raster that sit 1 m from the rest."}
+  hydro: {grid: 1 meter, geodatabase: Hydro_LiDAR_2022.gdb, crs: NAD83 UTM Zone 10N, how: "Made one TRPA watershed at a time from the 1 m bare earth. Road fills were opened where TRPA's 2010 bare earth has a culvert cut in, and then along the shortest shallow path out of what still ponded. Lakes other than Lake Tahoe were given a flat surface. Remaining low spots were filled only to make flow direction."}
+
 # Keys are file names without the lidar2022_ prefix and .tif. A list under "in" limits an entry to those folders.
 layers:
   # 1 m
@@ -48,6 +52,11 @@ layers:
   cover_1m: {title: Canopy Cover Above 2 Meters, units: percent, topic: biota, tags: [canopy cover, forest], how: "Counted from the height-normalized lidar points in each 1 m cell, then joined into one Basin-wide raster without resampling. Whole percents. Cells with fewer than 3 returns to divide by are NoData.", text: "Share of first returns more than 2 m above ground in each square meter. Most cells are 0 or 100, because a square meter is usually either under a crown or not. Not interchangeable with the 30 m layer, which counts every return in the 30 m cell once and runs a few points higher than the average of these cells."}
   cover5m_1m: {title: Canopy Cover Above 5 Meters, units: percent, topic: biota, tags: [canopy cover, forest], how: "Counted from the height-normalized lidar points in each 1 m cell, then joined into one Basin-wide raster without resampling. Whole percents. Cells with fewer than 3 returns to divide by are NoData.", text: "Share of first returns more than 5 m above ground in each square meter. Not interchangeable with the 30 m layer, which counts every return in the 30 m cell once and runs a few points higher than the average of these cells."}
   midcanopy_1m: {title: Understory Share, units: percent, topic: biota, tags: [understory, ladder fuel, forest], how: "Counted from the height-normalized lidar points in each 1 m cell, then joined into one Basin-wide raster without resampling. Whole percents. Cells with fewer than 3 returns to divide by are NoData.", text: "Returns from 2 to 8 m above ground as a percent of all returns above 0.5 m in each square meter. Open ground is NoData because it has too few returns above 0.5 m. The 30 m layer gives the same measure as a share from 0 to 1. A single cell rests on few returns, so read patterns, not one cell."}
+  # ground change and water
+  lidar_ground_change_2010_2022_2m: {title: Ground Elevation Change, units: "meters, positive is higher in 2022", topic: elevation, tags: [ground change, erosion, landslide, grading, "2010"], text: "2022 bare earth minus 2010 bare earth. The usual difference where nothing changed is about 5 cm on flat ground and 50 cm on slopes over 30 degrees, so small values are not real change. Buildings, dense shrubs, and lake level can also look like change. The 2010 surface has culverts cut through some roads, which show as narrow lines of false fill."}
+  dtm_hydro_1m: {title: Hydro-Enforced Bare Earth, units: "meters, NAVD88", topic: elevation, tags: [bare earth, DEM, hydro enforced, drainage], text: "The 1 m bare earth with road fills opened so water can pass as it does through culverts and under bridges. Where 2022 has no ground, mostly along the northeast edge of the Basin, the 2010 bare earth fills it so creeks keep their headwaters. Real ponds and low spots are still in it, so run Fill before making a new flow direction. For drainage work only. Use DEM_BareEarth_LiDAR_2022_1M for elevation."}
+  flowdir_1m: {title: Flow Direction, units: "ArcGIS D8 code: 1 east, 2 southeast, 4 south, 8 southwest, 16 west, 32 northwest, 64 north, 128 northeast", topic: elevation, tags: [flow direction, drainage, hydrology], text: "Which of its eight neighbors each cell drains to. Works directly with the ArcGIS Watershed, Flow Length, and Snap Pour Point tools."}
+  flowacc_1m: {title: Flow Accumulation, units: "cells, each 1 square meter; divide by 4,047 for acres", topic: elevation, tags: [flow accumulation, drainage, hydrology], text: "How many cells drain through each cell, not counting itself. It is drainage area, not an amount of water: soil, snow, pipes, and pavement are not considered."}
   # 30 m canopy
   cover_30m: {title: Canopy Cover Above 2 Meters, units: percent, topic: biota, tags: [canopy cover, forest], text: "Share of first returns more than 2 m above ground."}
   cover5m_30m: {title: Canopy Cover Above 5 Meters, units: percent, topic: biota, tags: [canopy cover, forest], text: "Share of first returns more than 5 m above ground."}
@@ -134,6 +143,55 @@ layers:
       gap_id: "Number of the opening, largest first."
       acres: "Area in acres."
 
+  GroundChange_LiDAR_2010_2022:
+    title: Places Where the Ground Changed
+    topic: elevation
+    tags: [ground change, erosion, landslide, debris flow, grading, "2010"]
+    status: screening
+    text: >
+      Places where the ground surface rose or fell between August 2010 and summer 2022. The kind is a first guess from slope, shape,
+      vegetation, and nearby roads and streams. It has not been checked by a geologist or against permits. Mapped buildings and lakes are left out.
+    how: >
+      Made from the 2 m elevation change raster. A cell counts when it changed at least 0.5 m and at least 4 times the usual difference around it.
+      Patches of at least 100 square meters that are within about 10 m of each other form one place. Places under 400 square meters or
+      200 cubic meters of cut plus fill are left out, and so are places centered outside the TRPA boundary.
+    fields:
+      site_id: "Number of the place, largest volume moved first. It can change if the layer is rebuilt."
+      kind: "First guess at the cause: Likely grading or construction, Stream channel change or restoration, Possible debris flow or gully, Possible slide or rockfall, Other ground change, Likely snow in one survey (a smooth bank on high ground with no deposit), or Uncertain, cliff, brush, or rough ground."
+      cut_yd3: "Volume where the ground is lower in 2022, in cubic yards."
+      fill_yd3: "Volume where the ground is higher in 2022, in cubic yards."
+      net_yd3: "Fill minus cut, in cubic yards. Negative means more ground left than arrived."
+      acres: "Area that changed, in acres."
+      max_cut_ft: "Deepest lowering, in feet."
+      max_fill_ft: "Greatest rise, in feet."
+      slope_deg: "Middle slope of the 2010 ground, in degrees."
+      drop_ft: "Highest to lowest 2010 elevation in the place, in feet."
+      length_to_width: "How stretched the place is. 1 is round."
+      paved_pct: "Percent of the place within 15 m of a road, driveway, building, or other paving mapped in 2019."
+      stream_pct: "Percent of the place within 40 m of a stream in the National Hydrography Dataset."
+      brush_pct: "Percent of the place under 2022 vegetation 1 to 6 m tall. At 70 percent or more the change may only be brush that one survey took for ground, so it is called uncertain unless it stands out strongly."
+      times_usual: "Middle change in the place divided by the usual difference between the surveys around it. Under 6 is weak evidence and is called uncertain unless the place is beside paving."
+      staff_review: "Empty. For the result when someone checks the place."
+  FlowLines_LiDAR_2022:
+    title: Flow Lines
+    topic: elevation
+    tags: [flow lines, streams, drainage, hydrology]
+    status: preliminary
+    text: >
+      Lines where at least 5 acres drain to one path on the 2022 ground, including streams, ditches, and swales. They show where water would
+      collect from the shape of the land. They do not show whether a channel or water is there, and storm drain pipes are not included.
+    how: >
+      Traced from the 1 m flow accumulation. Road fills were opened where TRPA's 2010 bare earth has a culvert cut in, and then along the
+      easiest path out of what still ponded, following channels that were open in 2010. Land the 2022 lidar does not cover uses 2010 ground. Lines run through lakes other than Lake Tahoe. Bends were simplified by up to 0.75 m.
+    fields:
+      line_id: "Number of the line. It can change if the layer is rebuilt."
+      watershed: "TRPA watershed the line is in."
+      stream_order: "Strahler order. 1 has no lines above it, and the order rises by one where two lines of the same order meet."
+      drains_acres: "Land that drains to the lower end of the line, in acres."
+      length_ft: "Length along the flow path, in feet."
+      drop_ft: "Elevation lost from the upper to the lower end, in feet."
+      slope_pct: "Drop divided by length, in percent."
+
 # all_<stat> and gt2_<stat> in height_stats_30m and sig_package
 height_sets:
   all: {name: All Returns, text: "Uses every return not classified as ground, including low returns near ground level, so values run lower than tree height. Use the gt2 layers to describe trees."}
@@ -161,5 +219,6 @@ landfire_diff:
 
 status_text:
   preliminary: "PRELIMINARY. Made from lidar alone and not yet compared with measurements on the ground."
+  screening: "SCREENING ONLY. Made by comparing two surveys and not yet checked by staff or in the field. A place in this layer is a reason to look, not a finding."
   experimental: "EXPERIMENTAL. This is a modeled estimate that has not been calibrated or checked against Tahoe field plots."
   not for use: "NOT FOR USE. No reasonable setting gave a believable base height in the Basin, so this layer should not be published, shared, or used for modeling. Use LANDFIRE for canopy base height."

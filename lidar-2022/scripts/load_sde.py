@@ -121,14 +121,16 @@ def main(argv=None):
     arcpy.env.workspace = conn; taken = {r.split(".")[-1].upper(): r for r in arcpy.ListRasters() or []}
     jobs, need = [], 0.0; newest = pub / "run_records" / "selected_tiles.csv"
     for r in S["rasters"]:
-        p = src_dir / r["source"]; name = r["name"]
+        folder = r.get("folder", "basin_1m"); p = (src_dir if folder == "basin_1m" or args.source else pub / folder) / r["source"]; name = r["name"]
         if args.only and name.lower() not in {o.lower() for o in args.only}:
             continue
         if not r.get("load", True):
             log.info(f"skip  {r['source']}: {r['why']}"); continue
         if not p.exists():
+            if folder != "basin_1m":                      # made after the main set, so it does not hold up the rest
+                log.info(f"skip  {r['source']}: not made yet"); continue
             problems.append(f"{p} is missing"); continue
-        wm.describe(M, "basin_1m", p.stem)                # stops here if the raster has no metadata text
+        wm.describe(M, folder, p.stem)                    # stops here if the raster has no metadata text
         if not args.source and newest.exists() and p.stat().st_mtime < newest.stat().st_mtime:
             problems.append(f"{p.name} is older than the last tile run; run basin1m, structure1m, and publish first")
         f = facts(str(p)); gb = p.stat().st_size / 1e9; need += gb
@@ -136,7 +138,7 @@ def main(argv=None):
                  + (f" (name exists as {taken[name.upper()]})" if name.upper() in taken else ""))
         if f["epsg"] != 26910:
             problems.append(f"{p.name} is EPSG {f['epsg']}, expected 26910")
-        jobs.append((p, name))
+        jobs.append((p, name, folder, r.get("pyramid", "BILINEAR")))
     if not local and t["free_gb"] and need * 2 > t["free_gb"]:
         problems.append(f"needs up to {need * 2:,.0f} GB and {t['free_gb']:,.0f} GB is free")
     for b in problems:
@@ -150,9 +152,10 @@ def main(argv=None):
 
     # 3. load, check, describe
     arcpy.env.compression = S["compression"]; arcpy.env.overwriteOutput = False
-    arcpy.env.pyramid = "PYRAMIDS -1 BILINEAR LZ77 75"; arcpy.env.rasterStatistics = "STATISTICS 1 1"       # built during the copy, which is much faster
+    arcpy.env.rasterStatistics = "STATISTICS 1 1"
     details = wm.run_details(pub); bad = []
-    for p, name in jobs:
+    for p, name, folder, how in jobs:
+        arcpy.env.pyramid = f"PYRAMIDS -1 {how} LZ77 75"          # built during the copy, which is much faster
         dst = taken.get(name.upper()); dst = f"{conn}\\{dst}" if dst else f"{conn}\\{name}"; t0 = time.time(); fresh = name.upper() not in taken; good = False
         try:
             if fresh:
@@ -165,10 +168,10 @@ def main(argv=None):
                 raise IOError(f"does not match its source: {wrong}")
             good = True; log.info(f"{name}: matches the source")
             if not fresh or not has_statistics(dst):     # an earlier load may have stopped partway
-                arcpy.management.BuildPyramids(dst, resample_technique="BILINEAR", skip_existing="SKIP_EXISTING")
+                arcpy.management.BuildPyramids(dst, resample_technique=how, skip_existing="SKIP_EXISTING")
                 if not has_statistics(dst):
                     arcpy.management.CalculateStatistics(dst)
-            wm.apply(dst, wm.build_xml(M, "basin_1m", p.stem, dt.datetime.fromtimestamp(p.stat().st_mtime), details))
+            wm.apply(dst, wm.build_xml(M, folder, p.stem, dt.datetime.fromtimestamp(p.stat().st_mtime), details))
             for who in S.get("grant_view_to") or []:
                 if not local:
                     arcpy.management.ChangePrivileges(dst, who, "GRANT", "AS_IS")

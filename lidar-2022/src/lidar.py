@@ -130,6 +130,30 @@ def _footprint_mask(tr, native_bounds, bounds, shape, res=1.0):
     return ((ux >= xmin) & (ux < xmax) & (uy >= ymin) & (uy < ymax)).reshape(shape)
 
 
+def has_points(dsm, reach=5):
+    """True for the cells a tile's points cover, with gaps up to twice reach (cells) across closed. A tile's own edge counts as covered."""
+    pad = 2 * reach; a = np.pad(np.isfinite(dsm), pad, mode="edge")
+    near = ndimage.distance_transform_edt(~a) <= reach if a.any() else a
+    inside = ndimage.distance_transform_edt(near) > reach if not near.all() else near
+    return ndimage.binary_dilation(inside, np.ones((3, 3)))[pad:-pad, pad:-pad]
+
+
+def trim_ground(paths):
+    """Take the bare earth off a finished tile where the survey has no points, and return how many cells went. A tile with nothing to trim is not written.
+
+    The bare earth is filled up to dtm_max_fill_m past the last ground point. Where the survey was cut on a slant, along 120 degrees west and at its
+    outer edge, that fill is a flat band up to 10 m wide, and in the mosaic it covered the next tile's real ground. paths: the DTM and DSM tiles."""
+    from src import rio
+    dtm, dsm = paths
+    if not Path(dtm).exists() or not Path(dsm).exists():
+        return 0
+    z, (x0, y1, res), epsg, nod = rio.read_tif(dtm); s, _, _, snod = rio.read_tif(dsm)
+    drop = (z != nod) & ~has_points(np.where(s == snod, np.nan, s)); n = int(drop.sum())
+    if n:
+        z[drop] = nod; rio.write_tif(dtm, z, x0, y1, res, epsg, nod)
+    return n
+
+
 def _fill_holes(a, min_neighbours=5):
     """Fill empty cells that have at least min_neighbours finite cells in their 3x3 with the neighbour mean."""
     fin = np.isfinite(a)

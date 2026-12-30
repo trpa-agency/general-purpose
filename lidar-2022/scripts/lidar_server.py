@@ -17,8 +17,10 @@ Run from the lidar-2022 folder of the server's clone, with the Python that has l
     python scripts\\lidar_server.py trees                treetops and crowns for the whole Basin; resumable
     python scripts\\lidar_server.py gaps                 canopy openings from the 1 m canopy height
     python scripts\\lidar_server.py vegetation           trees, crowns, and gaps into one file geodatabase
+    python scripts\\lidar_server.py change               ground change from 2010 to 2022, with likely grading, slides, and stream work outlined (not part of all)
+    python scripts\\lidar_server.py hydro                hydro-enforced bare earth, flow direction, flow accumulation, and flow lines (not part of all)
     python scripts\\lidar_server.py publish              copy products, VRTs, logs, and a config snapshot to server.out_root
-    python scripts\\lidar_server.py all                  every stage but check and treetest, in order
+    python scripts\\lidar_server.py all                  every stage but check, treetest, change, and hydro, in order
 
     --synthetic     fake tiles in UTM 11N under data/, nothing read from or written to the share or F:
     --workers N     override lidar.workers for the tiles stage
@@ -382,6 +384,10 @@ def stage_tiles(cfg, st, log, args):
     if ok:
         q = res["stray"].dropna(); log.info(f"Stray returns left out: {q.sum():,.0f}. Tiles with more than 1,000: {(q > 1000).sum():,}; the most in one tile: {q.max():,.0f}")
         q = res["roof"].dropna(); log.info(f"Roof returns left out of the canopy: {q.sum():,.0f}, in {(q > 0).sum():,} tiles")
+    pairs = [tuple(str(Path(st[k]) / f"{Path(j['path']).stem}_{n}1m.tif") for k, n in (("dtm_tiles_dir", "dtm"), ("dsm_tiles_dir", "dsm"))) for j in jobs]; t0 = time.time()
+    with get_context("spawn").Pool(workers) as pool:
+        cut = [n for n in pool.imap_unordered(lidar.trim_ground, pairs, chunksize=4) if n]
+    log.info(f"Bare earth trimmed to where there are points: {len(cut):,} of {len(pairs):,} tiles, {sum(cut):,} m2, {(time.time() - t0) / 60:.1f} min")
     err = res[res["status"].str.startswith("error")]
     if len(err):
         log.warning(f"{len(err)} tiles errored; rerun the same command to retry them: {err['tile'].head(10).tolist()}")
@@ -789,21 +795,149 @@ def stage_vegetation(cfg, st, log, args):
     log.info(f"{out / V['geodatabase']}: {sum(p.stat().st_size for p in (out / V['geodatabase']).iterdir()) / 1e9:.2f} GB, {(time.time() - t0) / 60:.1f} min")
 
 
+def _dem_2010(cfg, st, log):
+    """The 2010 bare earth on the local disk. Copied once from the enterprise geodatabase, which is only read."""
+    src = str(cfg["ground_change"]["dem_2010"]); p = Path(st["partials"]).parent / "ground" / "dem2010.tif"
+    if src.lower().endswith(".tif"):
+        return src
+    if not p.exists():
+        import arcpy
+        p.parent.mkdir(parents=True, exist_ok=True); tmp = p.with_name("dem2010_copying.tif"); t0 = time.time(); log.info(f"Copying {src} (read only)")
+        arcpy.management.CopyRaster(src, str(tmp.resolve()), nodata_value="-9999", pixel_type="32_BIT_FLOAT", format="TIFF"); tmp.replace(p); log.info(f"{p}: {p.stat().st_size / 1e9:.1f} GB, {(time.time() - t0) / 60:.1f} min")
+    return str(p)
+
+
+def _ground_layers(cfg, st, log, *names):
+    """Bare earth and map layers shared by change and hydro."""
+    dtm = st["out"] / "basin_1m" / "lidar2022_dtm_1m.tif"; epsg = rio.epsg_of(cfg["crs"]["working"]); M = cfg["ground_change"]["layers"]
+    if not dtm.exists():
+        raise SystemExit("Run basin1m first")
+    lay = {k: _map_layer(st, k, M[k], epsg, log) for k in names}; lay["boundary"] = _map_layer(st, "boundary", [{"source": cfg["vegetation"]["boundary"]}], epsg, log)
+    return str(dtm), epsg, lay
+
+
+def _work_blocks(corner, bounds, size, area):
+    """Blocks of size m that touch the area, counted from the corner."""
+    from src import vegetation as veg
+    return [{"id": b["id"], "bounds": b["bounds"]} for b in veg.block_list(corner, [("", bounds)], size, 0) if area.Intersects(rio.box(*b["bounds"]))]
+
+
+def _offsets(cfg, st, log, old, dtm, area, workers):
+    """How the 2022 ground sits on the 2010 raster, in 250 m squares. Kept, because change and hydro both use it."""
+    from src import change
+    p = Path(st["partials"]).parent / "ground" / "offsets.npy"
+    if not p.exists() or p.stat().st_mtime < max(os.path.getmtime(old), os.path.getmtime(dtm)):
+        b = rio.tif_bounds(old); jobs = [{**k, "old": old, "new": dtm, "res": float(cfg["ground_change"]["res_m"])} for k in _work_blocks((b[0], b[3]), b, cfg["ground_change"]["block_m"], area)]
+        p.parent.mkdir(parents=True, exist_ok=True); np.save(p, np.array([s for r in _pool(change.block_offsets, jobs, workers, log, "offset blocks") for s in r["squares"]]))
+    m = change.offset_map(np.load(p)); n = np.bincount(m["part"].ravel()); log.info(f"2022 sits {m['base'][0]:+.2f} m east and {m['base'][1]:+.2f} m north of 2010, plus whole meters (east, north) in parts of the 2010 raster: "
+                                                                                 + ", ".join(f"{k} in {v / n.sum():.0%}" for k, v in zip(m["parts"], n))); return m
+
+
+def stage_change(cfg, st, log, args):
+    """2022 bare earth minus 2010, and the places where the ground really moved. The kinds are first guesses for staff to check."""
+    from src import change, vegetation as veg
+    G = cfg["ground_change"]; dtm, epsg, lay = _ground_layers(cfg, st, log, "not_ground", "paved", "streams"); old = _dem_2010(cfg, st, log); b = rio.tif_bounds(old); corner = (b[0], b[3]); res = float(G["res_m"]); area = rio.read_aoi(lay["boundary"], epsg)
+    work = Path(st["partials"]).parent / "ground"; out = st["out"] / "ground_change"; (work / "change").mkdir(parents=True, exist_ok=True); out.mkdir(parents=True, exist_ok=True); workers = args.workers or min(int(G["workers"]), max(os.cpu_count() - 1, 1))
+    base = [{**k, "old": old, "new": dtm, "res": res, "epsg": epsg, "corner": corner} for k in _work_blocks(corner, b, G["block_m"], area)]; base = base[:: max(len(base) // args.limit, 1)][:args.limit] if args.limit else base
+    offsets = _offsets(cfg, st, log, old, dtm, area, workers); jobs = [{**k, "offsets": offsets, "rule": G["rule"], "skip": lay["not_ground"], "paved": lay["paved"], "streams": lay["streams"], "out": str(work / "change" / f"{k['id']}.tif"), "cells": str(work / "change" / f"{k['id']}.npz")} for k in base]
+    _pool(change.change_block, jobs, workers, log, "change blocks"); q = np.vstack([np.load(j["cells"])["q"] for j in jobs]).astype("float64")
+    number, rows = change.sites(q, res, G["rule"]); inside = [area.Contains(rio.box(x - 1, y - 1, x + 1, y + 1)) for x, y in ((corner[0] + s["col"] * res, corner[1] - s["row"] * res) for s in rows)]
+    renum = np.r_[0, np.where(inside, np.cumsum(inside), 0)].astype(int); number = renum[number]; rows = [s for s, k in zip(rows, inside) if k]
+    if not rows:
+        raise SystemExit("No places found where the ground moved; check the 2010 raster and the rule")
+    chm = st["out"] / "basin_1m" / "lidar2022_chm_1m.tif"; B = G["rule"]["brush"]; order = np.argsort(number, kind="stable"); start = np.searchsorted(number[order], np.arange(len(rows) + 2)); cell = lambda i: q[order[start[i + 1]:start[i + 2]]]
+    if not chm.exists():
+        raise SystemExit(f"{chm} is missing; run basin1m first")
+    look = [{"id": i, "chm": str(chm), "x": corner[0] + (cell(i)[:, 1] + 0.5) * res, "y": corner[1] - (cell(i)[:, 0] + 0.5) * res, "res": res, "low": B["low_m"], "high": B["high_m"]} for i in range(len(rows))]
+    for r in _pool(change.site_brush, look, workers, log, "places checked for brush"):
+        rows[r["id"]]["brush_share"] = r["share"]; rows[r["id"]]["kind"] = change._kind(rows[r["id"]], G["rule"])
+    t = pd.DataFrame(rows); t["moved"] = t["cut_m3"] + t["fill_m3"]; s = t.groupby("kind").agg(sites=("acres", "size"), acres=("acres", "sum"), cut_yd3=("cut_m3", "sum"), fill_yd3=("fill_m3", "sum")); s[["cut_yd3", "fill_yd3"]] *= change.YD3_PER_M3; s = s.round(0).astype(int)
+    log.info(f"{len(rows):,} places where the ground moved:\n{s.to_string()}")
+    if args.limit:
+        log.info("Trial on part of the Basin; the raster and outlines are written on the full run"); return
+    s.to_csv(out / "ground_change_summary.csv"); rio.mosaic_cog([j["out"] for j in jobs], out / "lidar_ground_change_2010_2022_2m.tif", -9999)
+    with veg.geodatabase(out / G["geodatabase"]) as ds:
+        change.write_sites(ds, G["name"], q, number, rows, corner, res, epsg)
+    log.info(f"{out / G['geodatabase']} written")
+
+
+def _watersheds(cfg, st, log, epsg, lake):
+    """[(file name, name, polygon)] for each TRPA watershed on land, smallest first."""
+    import re
+    import requests
+    from osgeo import ogr
+    p = Path(st["partials"]).parent / "ground" / "watersheds.geojson"; p.parent.mkdir(parents=True, exist_ok=True)
+    if not p.exists():
+        r = requests.get(cfg["hydro"]["watersheds"] + "/query", params={"where": "1=1", "outFields": "NAME,NUMBER", "outSR": epsg, "f": "geojson"}, timeout=300); r.raise_for_status(); p.write_text(r.text, encoding="utf-8")
+    ds = ogr.Open(str(p)); out = []
+    for f in ds.GetLayer(0):
+        g = f.GetGeometryRef().Clone(); g.AssignSpatialReference(rio.srs(epsg)); g = g.Buffer(0); name = str(f["NAME"]).title()
+        if g.Intersection(lake).GetArea() < 0.5 * g.GetArea():
+            out.append((f"w{int(f['NUMBER'] or 0):02d}_{len(out):02d}_" + re.sub(r"\W+", "_", name.lower()).strip("_"), name, g))
+    return sorted(out, key=lambda w: w[2].GetArea())
+
+
+def stage_hydro(cfg, st, log, args):
+    """Bare earth that water can run through, then where it runs: flow direction, accumulation, and lines, one watershed at a time."""
+    from src import hydro, vegetation as veg
+    H = cfg["hydro"]; dtm, epsg, lay = _ground_layers(cfg, st, log, "paved", "lake_tahoe", "not_ground", "streams"); old = _dem_2010(cfg, st, log); lake = rio.read_aoi(lay["lake_tahoe"], epsg); work = Path(st["partials"]).parent / "ground"; d = work / "hydro"; d.mkdir(parents=True, exist_ok=True)
+    out = st["out"] / "hydro"; out.mkdir(parents=True, exist_ok=True); arcpy = hydro.arc(d); workers = args.workers or min(int(H["workers"]), max(os.cpu_count() - 1, 1)); sheds = _watersheds(cfg, st, log, epsg, lake); every = len(sheds)
+    if args.limit:
+        sheds = sheds[: args.limit]
+    log.info(f"{len(sheds)} of {every} watersheds, {sum(w[2].GetArea() for w in sheds) / hydro.ACRE_M2:,.0f} acres")
+    offsets = _offsets(cfg, st, log, old, dtm, rio.read_aoi(lay["boundary"], epsg), workers); area = sheds[0][2].Buffer(H["buffer_m"] + 5)
+    for w in sheds[1:]:
+        area = area.Union(w[2].Buffer(H["buffer_m"] + 5))
+    b = rio.tif_bounds(dtm); (d / "cut").mkdir(exist_ok=True); cuts = [{**k, "dtm": dtm, "old": old, "offsets": offsets, "paved": lay["paved"], "water": lay["not_ground"], "streams": lay["streams"], "rule": H["rule"], "epsg": epsg, "out": str(d / "cut" / f"{k['id']}.tif")} for k in _work_blocks((b[0], b[3]), b, H["block_m"], area)]
+    done = _pool(hydro.cut_block, cuts, workers, log, "culvert blocks"); log.info(f"{sum(r.get('cuts', 0) for r in done):,} culverts cut in from the 2010 bare earth, and {sum(r.get('from_2010', 0) for r in done) / hydro.ACRE_M2:,.0f} acres 2022 does not cover filled from it"); vrt = rio.build_vrt(d / "cut.vrt", [k["out"] for k in cuts]); newest = max(os.path.getmtime(k["out"]) for k in cuts); jobs = []
+    for i, (key, name, g) in enumerate(sheds, 1):
+        ground, filled = d / f"{key}_ground.tif", d / f"{key}_fill1.tif"
+        if not filled.exists() or filled.stat().st_mtime < newest:
+            t0 = time.time(); hydro.watershed_ground(vrt, g, lake, H["buffer_m"], epsg, ground); hydro.fill(arcpy, ground, filled); log.info(f"[{i}/{len(sheds)}] {name}: {g.GetArea() / hydro.ACRE_M2:,.0f} acres filled, {time.time() - t0:.0f} s")
+        gb = rio.tif_bounds(ground); (d / "breach").mkdir(exist_ok=True)
+        jobs += [{**k, "id": f"{key}_{k['id']}", "shed": key, "ground": str(ground), "filled": str(filled), "old": old, "offsets": offsets, "rule": H["rule"], "out": str(d / "breach" / f"{key}_{k['id']}.npz")} for k in _work_blocks((gb[0], gb[3]), gb, H["block_m"], g.Buffer(H["buffer_m"]))]
+    n = sum(r.get("cuts", 0) for r in _pool(hydro.breach_block, jobs, workers, log, "breach blocks")); log.info(f"{n:,} more paths cut through road fills and other dams"); sets = {k: [] for k in ("ground", "direction", "accumulation", "lines")}
+    for i, (key, name, g) in enumerate(sheds, 1):
+        mine = [j["out"] for j in jobs if j["shed"] == key]; outs = {k: d / f"{key}_{k}_out.{'gpkg' if k == 'lines' else 'tif'}" for k in sets}
+        if not all(p.exists() and p.stat().st_mtime >= max(os.path.getmtime(m) for m in mine) for p in outs.values()):
+            t0 = time.time(); ready = d / f"{key}_enforced.tif"; hydro.lower(d / f"{key}_ground.tif", mine, epsg, ready); c, m = hydro.flow(arcpy, ready, g, name, H["stream_acres"], d, epsg, outs); ready.unlink()
+            log.info(f"[{i}/{len(sheds)}] {name}: {c:,} flow lines, {m / 1609.344:.1f} miles, {time.time() - t0:.0f} s")
+        for k in sets:
+            sets[k].append(outs[k])
+    if args.limit:
+        log.info(f"Trial on {len(sheds)} watersheds; look at them in {d}. The Basin-wide rasters are written on the full run"); return
+    for k, f, nod in (("ground", "lidar2022_dtm_hydro_1m.tif", -9999), ("direction", "lidar2022_flowdir_1m.tif", 0), ("accumulation", "lidar2022_flowacc_1m.tif", -9999)):
+        t0 = time.time(); rio.mosaic_cog(sets[k], out / f, nod, resample="AVERAGE" if k == "ground" else "NEAREST"); log.info(f"{f}: {(out / f).stat().st_size / 1e9:.1f} GB, {(time.time() - t0) / 60:.1f} min")
+    with veg.geodatabase(out / H["geodatabase"]) as ds:
+        n, miles = hydro.write_lines(ds, sets["lines"], H["name"], epsg)
+    pd.DataFrame(sorted(miles.items()), columns=["stream_order", "miles"]).round(1).to_csv(out / "flow_lines_summary.csv", index=False); log.info(f"{n:,} flow lines, {sum(miles.values()):,.0f} miles: " + ", ".join(f"order {k} {v:,.0f}" for k, v in sorted(miles.items())))
+
+
+BUSY_WAIT_S = 60          # before a file that was open in another program is tried again
+
+
 def stage_publish(cfg, st, log, args):
     pub = Path(st["publish"]); out = st["out"]
     try:
         pub.mkdir(parents=True, exist_ok=True)
     except OSError as e:
         raise SystemExit(f"Cannot create {pub}: {e}. Is F: mapped for this user on this machine?")
-    n_new = 0
+    n_new = 0; busy = []
 
-    def copy(src: Path, dst: Path):
+    def copy(src: Path, dst: Path, again=False):
+        """Copy if new or changed. A file that is open in another program is put aside, so it does not stop the rest."""
         nonlocal n_new
         dst.parent.mkdir(parents=True, exist_ok=True)
         if not dst.exists() or dst.stat().st_mtime < src.stat().st_mtime or dst.stat().st_size != src.stat().st_size:
-            shutil.copy2(src, dst); n_new += 1
+            try:
+                shutil.copy2(src, dst); n_new += 1
+            except PermissionError:
+                if again:
+                    return False
+                busy.append((src, dst)); log.warning(f"{dst.name} is open in another program; copying the others first")
+        return True
 
-    for sub in ["metrics_30m", "fuels_30m", "fuels_landfire_grid", "height_stats_30m", "sig_package", "basin_1m"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
+    for sub in ["metrics_30m", "fuels_30m", "fuels_landfire_grid", "height_stats_30m", "sig_package", "basin_1m", "ground_change", "hydro"] + [p.name for p in out.glob("terrain_*m") if p.is_dir()]:
         for f in list((out / sub).glob("*.tif")) + list((out / sub).glob("*.csv")):
             copy(f, pub / sub / f.name)
     for name, key, vrt_name in TILE_SETS:
@@ -813,13 +947,16 @@ def stage_publish(cfg, st, log, args):
             copy(f, dst_dir / f.name)
         if tifs:
             rio.build_vrt(dst_dir / vrt_name, dst_dir.glob("*.tif"))
-    gdb = out / "vegetation" / cfg["vegetation"]["geodatabase"]
-    if gdb.exists():
+    for folder in ("vegetation", "ground_change", "hydro"):
+        gdb = out / folder / cfg[folder]["geodatabase"]
+        if not gdb.exists():
+            continue
         from src import vegetation as veg
-        dst = pub / "vegetation" / gdb.name; newest = lambda f: max(p.stat().st_mtime for p in f.iterdir())
+        dst = pub / folder / gdb.name; newest = lambda f: max(p.stat().st_mtime for p in f.iterdir())
         if not dst.exists() or newest(dst) < newest(gdb):            # metadata written on the published copy makes it newer, so it is kept
             tmp = dst.with_name(dst.stem + ".copying"); shutil.rmtree(tmp, ignore_errors=True); shutil.copytree(gdb, tmp); veg.replace_folder(tmp, dst); n_new += 1
-        copy(out / "vegetation" / "vegetation_summary.csv", pub / "vegetation" / "vegetation_summary.csv")
+        if folder == "vegetation":
+            copy(out / folder / "vegetation_summary.csv", pub / folder / "vegetation_summary.csv")
     meta = pub / "run_records"
     for f in ["preflight_summary.txt", "drive_inventory.csv", "las_tile_index.csv", "selected_tiles.csv", "selected_tiles.gpkg", "grid.json"]:
         if (out / f).exists():
@@ -829,12 +966,17 @@ def stage_publish(cfg, st, log, args):
     for f in Path("logs").glob("lidar_server_*.log"):
         copy(f, meta / "logs" / f.name)
     shutil.copy2("config.yaml", meta / f"config_{datetime.now():%Y%m%d_%H%M}.yaml")
+    if busy:
+        time.sleep(BUSY_WAIT_S); busy = [d for s, d in busy if not copy(s, d, again=True)]
     log.info(f"Published to {pub}: {n_new} new or changed files, VRTs rebuilt")
+    if busy:
+        raise SystemExit(f"Not copied, because they are open in another program: {', '.join(str(d) for d in busy)}. Close them and run publish again")
 
 
 STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain,
           "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "structure1m": stage_structure1m, "treetest": stage_treetest,
-          "trees": stage_trees, "gaps": stage_gaps, "vegetation": stage_vegetation, "publish": stage_publish}
+          "trees": stage_trees, "gaps": stage_gaps, "vegetation": stage_vegetation, "change": stage_change, "hydro": stage_hydro, "publish": stage_publish}
+ONLY_BY_NAME = ("treetest", "change", "hydro")          # not part of all; change and hydro need the 2010 ground from SDE and Spatial Analyst
 
 
 def main(argv=None):
@@ -848,7 +990,7 @@ def main(argv=None):
     cfg, st = setup(args.synthetic)
     log = get_logger("lidar_server")
     log.info(f"stage={args.stage} synthetic={args.synthetic} python={sys.executable}")
-    stages = [s for s in STAGES if s != "treetest"] if args.stage == "all" else [args.stage]
+    stages = [s for s in STAGES if s not in ONLY_BY_NAME] if args.stage == "all" else [args.stage]
     for s in stages:
         t0 = time.time()
         log.info(f"---- {s} ----")
