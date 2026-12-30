@@ -174,6 +174,16 @@ After `publish` finishes:
 
 The dry run lists every layer, 106 rasters and 3 feature classes, or 110 and 5 once `change` and `hydro` are published, and writes review copies to `outputs\metadata`. The second command writes ArcGIS metadata to every layer on F:. The text is in `metadata.yaml`; edit it there and rerun. A raster with no entry stops the script. ArcGIS keeps a GeoTIFF's metadata in a `.tif.xml` file beside it, so copy those to Box too.
 
+## 6b. Numbers for the reports
+
+After every `publish`, including the one after `change` and `hydro`:
+
+```powershell
+& $py scripts\summarize_results.py
+```
+
+It reads the products on F: and writes `run_records\results.json` beside them. It changes no product. On the workstation, copy that file over `docs\report\results.json`, then run `build_technical_report.py` and `build_report.py` in `docs\report`. The technical report and the counts in the executive summary update from it. The rest of the main report is written by hand, so check its numbers against the technical report.
+
 ## 7. Load the 1 m rasters to sde_imagery
 
 ```powershell

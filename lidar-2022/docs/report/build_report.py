@@ -1,4 +1,5 @@
 """Builds the 2022 LiDAR methods and results report as a Word file, with the standard library and Pillow only."""
+import json
 import re
 import sys
 import zipfile
@@ -37,8 +38,9 @@ def bullets(items, num=1):
         p(t, "ListParagraph", f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{num}"/></w:numPr>')
 
 
-def table(rows, widths, caption=None):
-    assert sum(widths) == W, sum(widths)
+def table(rows, widths, caption=None, keep=None):
+    """keep=True holds the table on one page, False lets it break between rows. Short tables are held by default."""
+    assert sum(widths) == W, sum(widths); last = len(rows) - 1 if (len(rows) < 13 if keep is None else keep) else 1
     if caption:
         p(caption, "Caption", "<w:keepNext/>")
     x = [f'<w:tbl><w:tblPr><w:tblStyle w:val="TRPA"/><w:tblW w:w="{W}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="0420" w:firstRow="1" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>'
@@ -46,7 +48,7 @@ def table(rows, widths, caption=None):
     for i, r in enumerate(rows):
         x.append("<w:tr><w:trPr><w:cantSplit/>" + ("<w:tblHeader/>" if i == 0 else "") + "</w:trPr>")
         for w, c in zip(widths, r):
-            x.append(f'<w:tc><w:tcPr><w:tcW w:w="{w}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/>{"<w:keepNext/>" if len(rows) < 13 and i < len(rows) - 1 else ""}</w:pPr>{runs(str(c))}</w:p></w:tc>')
+            x.append(f'<w:tc><w:tcPr><w:tcW w:w="{w}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/>{"<w:keepNext/>" if i < last else ""}</w:pPr>{runs(str(c))}</w:p></w:tc>')
         x.append("</w:tr>")
     body.append("".join(x) + "</w:tbl>")
     body.append('<w:p><w:pPr><w:spacing w:before="0" w:after="60"/></w:pPr></w:p>')
@@ -63,13 +65,35 @@ def image(name, inches, alt, caption=None, jc="center", keep=True):
         p(caption, "Caption")
 
 
+def executive_summary(results):
+    """One page for leadership: what the work is for, what it cost, and what is not settled. Costs and dates are from LT Info, project 04.01.02.0005 and indicator 123."""
+    b, g = results["basin"], results["ground_change"]; count = lambda word: sum(k["sites"] for k in g if word in k["kind"]); review = sum(k["sites"] for k in g if not k["kind"].startswith(("Uncertain", "Likely snow")))
+    h1("Executive summary")
+    p(f"TRPA staff turned the 2022 federal LiDAR survey, flown with airborne lasers, into maps of the forest, the ground, and the way water drains. They cover {100 * b['data_acres'] / b['land_acres']:.0f} percent of the land in the Basin. TRPA and the USDA Forest Service can use them as one baseline for work both agencies have to do.")
+    h2("What it is for")
+    table([["Work that has to be done", "What this adds", "Where it stands"],
+           ["**Forest health thresholds**", "Basin-wide canopy height and cover, measured instead of modeled, to pair with 120 to 150 new field plots", "Maps made. Plots planned for 2027"],
+           ["**Impervious cover thresholds**", "A way for staff to update buildings on the current map, which uses 2018 and 2019 data", "Tested. Pavement needs aerial imagery"],
+           ["**Grading and streams**", f"{review:,} places where the ground changed from 2010 to 2022: {count('grading'):,} look like grading, and {count('Stream'):,} are along streams", "Ready for staff review"],
+           ["**Water quality**", "Maps of where water flows, including through culverts", "Made for the Basin. Culverts need checking" if results["flow_lines"] else "Tested on one watershed"],
+           ["**Wildfire and evacuation**", "Canopy and terrain layers for wildfire modeling in the Transportation Resilience Improvement Plan", "Package built"],
+           ["**Forest Service restoration and monitoring**", "A baseline for Caldor Fire restoration, Lake Tahoe West, and the monitoring review due every two years", "Ready to share after final checks"]], [2460, 4700, 2200])
+    h2("What it cost")
+    p("The main cost was staff time. TRPA used public data, equipment it already had, and no consultant. For comparison, the Basin's 2010 LiDAR project cost $399,960 in federal funds. That included the flight, so it is a reference point and not a savings figure. Staff can rerun the process after the next flight.")
+    h2("What is left to do")
+    p("No layer has been checked in the field, and LiDAR cannot measure trunk size, which the forest standards depend on. These maps should not be used to report threshold status until the field plots are in.")
+    p(f"Next, TRPA should agree with the Forest Service on one baseline for both agencies, and have permit and restoration staff review the {review:,} places where the ground changed, largest first.")
+
+
 def content():
     image("logo.png", 1.5, "Tahoe Regional Planning Agency logo", jc="left", keep=False)
     p("Lake Tahoe Basin 2022 LiDAR", "Title")
     p("Methods and results for forest structure, terrain, ground change, and hydrology", "Subtitle")
     p("Tahoe Regional Planning Agency. Draft for review, Dec. 30, 2026.", "Byline")
 
-    h1("Summary")
+    executive_summary(json.loads((HERE / "results.json").read_text(encoding="utf-8")))
+
+    p("Key findings", "Heading1", "<w:pageBreakBefore/>")
     p("TRPA turned the 2022 U.S. Geological Survey (USGS) airborne LiDAR into a set of map layers for the Lake Tahoe Basin. The core is 12 rasters with 1-meter cells: ground and top surfaces, slope, shading, canopy height and cover, and water flow. Coarser layers, mapped trees, and a comparison with TRPA's 2010 LiDAR build on the same points.")
     bullets([
         "**Coverage is nearly complete.** The data cover 96.8 percent of the land inside the TRPA boundary, or about 198,400 acres. Most of the gap is along the northeast and east edges, which are not in the USGS delivery for the Basin.",
@@ -321,6 +345,7 @@ def content():
     h1("References")
     for t in ["Berner, L. T., and Law, B. E. (2016). Plant traits, productivity, biomass and soil properties from forest sites in the Pacific Northwest, 1999-2014. Scientific Data, 3, 160002. https://doi.org/10.1038/sdata.2016.2",
               "Lake Tahoe Info. Project 01.02.01.0030, Meyers Landfill. https://eip.laketahoeinfo.org/Project/FactSheet/01.02.01.0030",
+              "Lake Tahoe Info. Project 04.01.02.0005, LiDAR and Multi-spectral Geospatial Data Acquisition for the Lake Tahoe Basin. https://eip.laketahoeinfo.org/projects/fact-sheet/04.01.02.0005",
               "Lindsay, J. B., and Dhun, K. (2015). Modelling surface drainage patterns in altered landscapes using LiDAR. International Journal of Geographical Information Science, 29(3), 397-411.",
               "Martin-Ducup, O., Dupuy, J.-L., Soma, M., and others (2025). Unlocking the potential of Airborne LiDAR for direct assessment of fuel bulk density and load distributions for wildfire hazard mapping. Agricultural and Forest Meteorology, 362, 110341. https://doi.org/10.1016/j.agrformet.2024.110341",
               "McCune, B., and Keon, D. (2002). Equations for potential annual direct incident radiation and heat load. Journal of Vegetation Science, 13, 603-606.",
@@ -467,9 +492,8 @@ def style(i, name, rpr="", ppr="", based="Normal", nxt=None, typ="paragraph"):
             + f"<w:qFormat/><w:pPr>{ppr}</w:pPr><w:rPr>{rpr}</w:rPr></w:style>")
 
 
-def build(elev):
-    global ELEV_BULLET
-    ELEV_BULLET = elev; content()
+def save(out, title, footer):
+    """Write everything added so far by p, table, and image as one Word file. build_technical_report.py uses this too."""
     NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
     X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'; F = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/>'
     sect = '<w:sectPr><w:footerReference w:type="default" r:id="rFoot"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1260" w:left="1440" w:header="720" w:footer="600" w:gutter="0"/></w:sectPr>'
@@ -486,13 +510,13 @@ def build(elev):
            '<w:tblStylePr w:type="firstRow"><w:rPr><w:b/><w:color w:val="FFFFFF"/></w:rPr><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="003B71"/></w:tcPr></w:tblStylePr></w:style></w:styles>')
     lvl = lambda fmt, txt: f'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="{fmt}"/><w:lvlText w:val="{txt}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="450" w:hanging="300"/></w:pPr></w:lvl>'
     num = f'{X}<w:numbering {NS}>' + "".join(f'<w:abstractNum w:abstractNumId="{i}"><w:multiLevelType w:val="singleLevel"/>{lvl(*a)}</w:abstractNum>' for i, a in ((1, ("bullet", "\u2022")), (2, ("decimal", "%1.")), (3, ("decimal", "%1.")))) + "".join(f'<w:num w:numId="{i}"><w:abstractNumId w:val="{i}"/></w:num>' for i in (1, 2, 3)) + "</w:numbering>"
-    foot = f'{X}<w:ftr {NS}><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="{W}"/></w:tabs><w:spacing w:after="0"/></w:pPr>{runs("2022 LiDAR methods and results, draft", chr(60) + "w:color w:val=" + chr(34) + "666666" + chr(34) + "/><w:sz w:val=" + chr(34) + "18" + chr(34) + "/>")}<w:r><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>'
+    foot = f'{X}<w:ftr {NS}><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="{W}"/></w:tabs><w:spacing w:after="0"/></w:pPr>{runs(footer, chr(60) + "w:color w:val=" + chr(34) + "666666" + chr(34) + "/><w:sz w:val=" + chr(34) + "18" + chr(34) + "/>")}<w:r><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>'
     R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"; PR = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
     rel = f'{X}{PR}' + "".join(f'<Relationship Id="{i}" Type="{R}{t}" Target="{g}"/>' for i, t, g in [("rSty", "styles", "styles.xml"), ("rNum", "numbering", "numbering.xml"), ("rFoot", "footer", "footer1.xml")] + [(f"rImg{n}", "image", f"media/image{n}.png") for n in range(1, len(media) + 1)]) + "</Relationships>"
     CT = "application/vnd.openxmlformats-officedocument.wordprocessingml."
     ct = f'{X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="{CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{CT}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="{CT}numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="{CT}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'
-    core = f'{X}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Lake Tahoe Basin 2022 LiDAR: Methods and Results</dc:title><dc:creator>Tahoe Regional Planning Agency</dc:creator></cp:coreProperties>'
-    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+    core = f'{X}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{escape(title)}</dc:title><dc:creator>Tahoe Regional Planning Agency</dc:creator></cp:coreProperties>'
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("[Content_Types].xml", ct)
         z.writestr("_rels/.rels", f'{X}{PR}<Relationship Id="r1" Type="{R}officeDocument" Target="word/document.xml"/><Relationship Id="r2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>')
         for n, t in (("document", doc), ("styles", sty), ("numbering", num), ("footer1", foot)):
@@ -503,6 +527,6 @@ def build(elev):
 
 
 if __name__ == "__main__":
-    e = HERE / "elevation_check.txt"
-    build(e.read_text(encoding="utf-8").strip())
+    ELEV_BULLET = (HERE / "elevation_check.txt").read_text(encoding="utf-8").strip()
+    content(); save(OUT, "Lake Tahoe Basin 2022 LiDAR: Methods and Results", "2022 LiDAR methods and results, draft")
     print(OUT)

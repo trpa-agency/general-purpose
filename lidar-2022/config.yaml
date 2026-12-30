@@ -182,9 +182,9 @@ box:
   deliveries:
     sig: {files: {"sig_package/*.tif": 30}}
     trpa: {files: {"basin_1m/*.tif": 9}}
-    dri: {files: {"basin_1m/*.tif": 9, "terrain_10m/*.tif": 9}}
+    dri: {files: {"basin_1m/*.tif": 9, "terrain_10m/*.tif": 10}}
     hydro: {files: {"hydro/*.tif": 3, "ground_change/*.tif": 1}}
-    report: {from: repo, files: {"docs/report/TRPA_*.docx": 1}}
+    report: {from: repo, files: {"docs/report/TRPA_*.docx": 2}}
 
 sde_load:
   # scripts/load_sde.py: Basin-wide 1 m rasters into the enterprise geodatabase. Names follow the ones already there (SLOPE_LIDAR_2010).

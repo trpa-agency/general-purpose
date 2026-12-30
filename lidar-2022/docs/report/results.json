@@ -1,0 +1,4221 @@
+{
+ "made": "2026-12-30 08:56",
+ "runs": {
+  "check": {
+   "start": "2026-12-28 09:07:34",
+   "end": "2026-12-28 09:07:37",
+   "minutes": 0.0
+  },
+  "preflight": {
+   "start": "2026-12-28 09:23:02",
+   "end": "2026-12-28 09:25:31",
+   "minutes": 2.5
+  },
+  "merge": {
+   "start": "2026-12-29 16:07:54",
+   "end": "2026-12-29 16:08:10",
+   "minutes": 0.3
+  },
+  "terrain": {
+   "start": "2026-12-29 16:08:18",
+   "end": "2026-12-29 16:11:35",
+   "minutes": 3.3
+  },
+  "fuels": {
+   "start": "2026-12-29 16:11:44",
+   "end": "2026-12-29 16:13:21",
+   "minutes": 1.6
+  },
+  "publish": {
+   "start": "2026-12-28 15:48:43",
+   "end": "2026-12-28 15:51:48",
+   "minutes": 3.1
+  },
+  "basin1m": {
+   "start": "2026-12-29 18:46:24",
+   "end": "2026-12-29 19:10:57",
+   "minutes": 24.6
+  },
+  "heights": {
+   "start": "2026-12-29 16:13:29",
+   "end": "2026-12-29 18:46:16",
+   "minutes": 152.8
+  },
+  "treetest": {
+   "start": "2026-12-24 22:48:14",
+   "end": "2026-12-24 22:49:45",
+   "minutes": 1.5
+  },
+  "tiles": {
+   "start": "2026-12-29 09:35:31",
+   "end": "2026-12-29 16:07:45",
+   "minutes": 392.2
+  },
+  "trees": {
+   "start": "2026-12-29 20:42:56",
+   "end": "2026-12-29 22:12:02",
+   "minutes": 89.1
+  },
+  "gaps": {
+   "start": "2026-12-29 22:12:10",
+   "end": "2026-12-29 22:17:30",
+   "minutes": 5.3
+  },
+  "vegetation": {
+   "start": "2026-12-29 22:17:38",
+   "end": "2026-12-29 22:32:01",
+   "minutes": 14.4
+  },
+  "structure1m": {
+   "start": "2026-12-29 19:11:06",
+   "end": "2026-12-29 20:42:48",
+   "minutes": 91.7
+  }
+ },
+ "tiles": {
+  "land_tiles": 1152,
+  "points_millions": 31656.6,
+  "stray": 484129,
+  "stray_tiles_over_1000": 75,
+  "stray_most": 37018,
+  "roof": 2282818,
+  "roof_tiles": 2
+ },
+ "rasters": {
+  "metrics_30m/cover_30m": {
+   "n": 1132153,
+   "median": 38.95,
+   "p90": 69.71,
+   "max": 100.0
+  },
+  "metrics_30m/cover5m_30m": {
+   "n": 1132153,
+   "median": 33.05,
+   "p90": 63.91,
+   "max": 100.0
+  },
+  "metrics_30m/p95_30m": {
+   "n": 1027512,
+   "median": 22.75,
+   "p90": 31.75,
+   "max": 79.25
+  },
+  "metrics_30m/midcanopy_30m": {
+   "n": 1052493,
+   "median": 0.21,
+   "p90": 0.46,
+   "max": 1.0
+  },
+  "metrics_30m/return_density_30m": {
+   "n": 1132158,
+   "median": 27.66,
+   "p90": 52.43,
+   "max": 215.53
+  },
+  "metrics_30m/ground_density_30m": {
+   "n": 1132158,
+   "median": 5.26,
+   "p90": 8.83,
+   "max": 26.99
+  },
+  "metrics_30m/solid_frac_30m": {
+   "n": 1016916,
+   "median": 0.28,
+   "p90": 0.44,
+   "max": 1.0
+  },
+  "terrain_10m/slope_deg_10m": {
+   "median": 14.858,
+   "min": 0.0,
+   "max": 77.543
+  },
+  "terrain_10m/slope_pct_10m": {
+   "median": 26.53,
+   "min": 0.001,
+   "max": 452.669
+  },
+  "terrain_10m/aspect_deg_10m": {
+   "median": 180.434,
+   "min": -1.0,
+   "max": 360.0
+  },
+  "terrain_10m/northness_10m": {
+   "median": 0.0,
+   "min": -1.0,
+   "max": 1.0
+  },
+  "terrain_10m/eastness_10m": {
+   "median": -0.004,
+   "min": -1.0,
+   "max": 1.0
+  },
+  "terrain_10m/hli_10m": {
+   "median": 0.82,
+   "min": 0.163,
+   "max": 1.097
+  },
+  "terrain_10m/tpi_150m_10m": {
+   "median": -0.441,
+   "min": -57.374,
+   "max": 93.68
+  },
+  "terrain_10m/tpi_500m_10m": {
+   "median": -2.806,
+   "min": -170.265,
+   "max": 215.723
+  },
+  "terrain_10m/dist_water_m_10m": {
+   "median": 82.462,
+   "min": 0.0,
+   "max": 2044.309
+  },
+  "fuels_30m/cbd_30m": {
+   "p10": 0.023,
+   "median": 0.046,
+   "p90": 0.083
+  },
+  "fuels_30m/cbh_30m": {
+   "p10": 2.0,
+   "median": 2.0,
+   "p90": 5.0
+  },
+  "fuels_30m/cfl_30m": {
+   "p10": 0.213,
+   "median": 0.591,
+   "p90": 1.013
+  },
+  "fuels_30m/cc_30m": {
+   "p10": 19.322,
+   "median": 46.158,
+   "p90": 72.016
+  },
+  "fuels_30m/ch_30m": {
+   "p10": 13.75,
+   "median": 23.75,
+   "p90": 32.25
+  },
+  "height_stats_30m/all_mean": {
+   "n": 1091599,
+   "p10": 0.37,
+   "median": 6.86,
+   "p90": 13.34
+  },
+  "height_stats_30m/all_sd": {
+   "n": 1091599,
+   "p10": 0.7,
+   "median": 7.03,
+   "p90": 10.51
+  },
+  "height_stats_30m/all_cv": {
+   "n": 1085152,
+   "p10": 0.7,
+   "median": 1.04,
+   "p90": 1.96
+  },
+  "height_stats_30m/all_max": {
+   "n": 1091599,
+   "p10": 5.88,
+   "median": 27.59,
+   "p90": 38.31
+  },
+  "height_stats_30m/all_skew": {
+   "n": 1074893,
+   "p10": -0.08,
+   "median": 0.71,
+   "p90": 2.74
+  },
+  "height_stats_30m/all_kurt": {
+   "n": 1074893,
+   "p10": 1.69,
+   "median": 2.38,
+   "p90": 11.21
+  },
+  "height_stats_30m/all_p10": {
+   "n": 1091599,
+   "p10": 0.03,
+   "median": 0.08,
+   "p90": 0.16
+  },
+  "height_stats_30m/all_p25": {
+   "n": 1091599,
+   "p10": 0.09,
+   "median": 0.2,
+   "p90": 3.88
+  },
+  "height_stats_30m/all_median": {
+   "n": 1091599,
+   "p10": 0.17,
+   "median": 4.23,
+   "p90": 14.19
+  },
+  "height_stats_30m/all_p75": {
+   "n": 1091599,
+   "p10": 0.29,
+   "median": 12.22,
+   "p90": 21.77
+  },
+  "height_stats_30m/all_p90": {
+   "n": 1091599,
+   "p10": 0.78,
+   "median": 17.6,
+   "p90": 27.3
+  },
+  "height_stats_30m/gt2_mean": {
+   "n": 1014434,
+   "p10": 5.24,
+   "median": 12.59,
+   "p90": 18.77
+  },
+  "height_stats_30m/gt2_sd": {
+   "n": 1014434,
+   "p10": 2.29,
+   "median": 5.7,
+   "p90": 8.46
+  },
+  "height_stats_30m/gt2_cv": {
+   "n": 1014434,
+   "p10": 0.33,
+   "median": 0.44,
+   "p90": 0.58
+  },
+  "height_stats_30m/gt2_max": {
+   "n": 1014434,
+   "p10": 12.51,
+   "median": 28.44,
+   "p90": 38.63
+  },
+  "height_stats_30m/gt2_skew": {
+   "n": 1014434,
+   "p10": -0.28,
+   "median": 0.22,
+   "p90": 0.89
+  },
+  "height_stats_30m/gt2_kurt": {
+   "n": 1014434,
+   "p10": 1.99,
+   "median": 2.39,
+   "p90": 3.37
+  },
+  "height_stats_30m/gt2_p10": {
+   "n": 1014434,
+   "p10": 2.37,
+   "median": 4.6,
+   "p90": 8.37
+  },
+  "height_stats_30m/gt2_p25": {
+   "n": 1014434,
+   "p10": 3.06,
+   "median": 7.67,
+   "p90": 13.27
+  },
+  "height_stats_30m/gt2_median": {
+   "n": 1014434,
+   "p10": 4.6,
+   "median": 12.17,
+   "p90": 19.22
+  },
+  "height_stats_30m/gt2_p75": {
+   "n": 1014434,
+   "p10": 6.69,
+   "median": 16.86,
+   "p90": 24.88
+  },
+  "height_stats_30m/gt2_p90": {
+   "n": 1014434,
+   "p10": 8.59,
+   "median": 20.69,
+   "p90": 29.46
+  },
+  "height_stats_30m/cover_gt2m_pct": {
+   "n": 1091685,
+   "p10": 1.89,
+   "median": 40.25,
+   "p90": 70.09
+  },
+  "height_stats_30m/understory_frac_2_8m": {
+   "n": 1050608,
+   "p10": 0.06,
+   "median": 0.21,
+   "p90": 0.46
+  },
+  "height_stats_30m/elev_m": {
+   "n": 1058249,
+   "p10": 1933.91,
+   "median": 2262.47,
+   "p90": 2660.76
+  },
+  "height_stats_30m/slope_deg": {
+   "n": 1040667,
+   "p10": 2.95,
+   "median": 14.02,
+   "p90": 28.78
+  },
+  "height_stats_30m/aspect_deg": {
+   "n": 1040667,
+   "p10": 27.76,
+   "median": 180.27,
+   "p90": 321.24
+  },
+  "height_stats_30m/hli": {
+   "n": 1040667,
+   "p10": 0.59,
+   "median": 0.82,
+   "p90": 1.0
+  },
+  "height_stats_30m/hsp_standardized": {
+   "n": 1036451,
+   "p10": -693.05,
+   "median": -38.02,
+   "p90": 776.26
+  },
+  "height_stats_30m/hsp_as_coded": {
+   "n": 1036451,
+   "p10": -10821.85,
+   "median": -767.56,
+   "p90": 12189.03
+  },
+  "basin_1m/chm_1m": {
+   "gb": 4.4,
+   "mean": 6.5
+  },
+  "basin_1m/dtm_1m": {
+   "gb": 2.1,
+   "mean": 2279.9
+  },
+  "basin_1m/dsm_1m": {
+   "gb": 2.6,
+   "mean": 2265.2
+  },
+  "basin_1m/slope_1m": {
+   "gb": 3.9,
+   "mean": 16.1
+  },
+  "basin_1m/slope_pct_1m": {
+   "gb": 4.0,
+   "mean": 30.6
+  },
+  "basin_1m/hillshade_1m": {
+   "gb": 0.7,
+   "mean": 172.0
+  },
+  "basin_1m/cover_1m": {
+   "gb": 0.9,
+   "mean": 30.0
+  },
+  "basin_1m/cover5m_1m": {
+   "gb": 0.8,
+   "mean": 25.1
+  },
+  "basin_1m/midcanopy_1m": {
+   "gb": 0.9,
+   "mean": 24.7
+  }
+ },
+ "gap_sizes": [
+  {
+   "from": 0.1,
+   "to": 0.25,
+   "gaps": 27535,
+   "acres": 4145
+  },
+  {
+   "from": 0.25,
+   "to": 1.0,
+   "gaps": 10840,
+   "acres": 4836
+  },
+  {
+   "from": 1.0,
+   "to": 5.0,
+   "gaps": 2171,
+   "acres": 4294
+  },
+  {
+   "from": 5.0,
+   "to": 25.0,
+   "gaps": 394,
+   "acres": 3846
+  },
+  {
+   "from": 25.0,
+   "to": 100.0,
+   "gaps": 70,
+   "acres": 3230
+  },
+  {
+   "from": 100.0,
+   "to": null,
+   "gaps": 24,
+   "acres": 10385
+  }
+ ],
+ "trees": {
+  "trees": 11067202.0,
+  "trees_on_buildings": 227990.0,
+  "median_height_m": 18.2,
+  "median_crown_diam_m": 4.9,
+  "crown_acres": 70598.0,
+  "trees_10m_and_up": 9170890.0,
+  "trees_20m_and_up": 4726203.0,
+  "trees_30m_and_up": 1186459.0,
+  "trees_40m_and_up": 106812.0,
+  "trees_50m_and_up": 3540.0,
+  "trees_60m_and_up": 234.0,
+  "gaps": 41034.0,
+  "gap_acres": 30734.0,
+  "gaps_0.25_acres_and_up": 13499.0,
+  "gaps_1_acres_and_up": 2659.0,
+  "gaps_5_acres_and_up": 488.0,
+  "gaps_25_acres_and_up": 94.0,
+  "gaps_100_acres_and_up": 24.0
+ },
+ "landfire": [
+  {
+   "landfire": "LF2023",
+   "layer": "cc",
+   "cells": 1090825,
+   "pct_forest_lidar": 82.723,
+   "pct_forest_landfire": 65.713,
+   "pct_forest_agree": 76.734,
+   "cells_both_forest": 682697,
+   "lidar_mean": 49.32,
+   "landfire_mean": 41.724,
+   "bias": 7.596,
+   "mae": 13.972,
+   "rmse": 17.056,
+   "big_difference": 30.0,
+   "pct_big_difference": 7.713
+  },
+  {
+   "landfire": "LF2023",
+   "layer": "ch",
+   "cells": 1090825,
+   "pct_forest_lidar": 82.723,
+   "pct_forest_landfire": 65.713,
+   "pct_forest_agree": 76.734,
+   "cells_both_forest": 682697,
+   "lidar_mean": 24.268,
+   "landfire_mean": 21.536,
+   "bias": 2.732,
+   "mae": 6.336,
+   "rmse": 8.153,
+   "big_difference": 10.0,
+   "pct_big_difference": 20.502
+  },
+  {
+   "landfire": "LF2023",
+   "layer": "cbh",
+   "cells": 1090825,
+   "pct_forest_lidar": 82.723,
+   "pct_forest_landfire": 65.713,
+   "pct_forest_agree": 76.734,
+   "cells_both_forest": 682697,
+   "lidar_mean": 2.647,
+   "landfire_mean": 1.401,
+   "bias": 1.246,
+   "mae": 1.601,
+   "rmse": 2.331,
+   "big_difference": 2.0,
+   "pct_big_difference": 16.414
+  },
+  {
+   "landfire": "LF2023",
+   "layer": "cbd",
+   "cells": 1090825,
+   "pct_forest_lidar": 82.723,
+   "pct_forest_landfire": 65.713,
+   "pct_forest_agree": 76.734,
+   "cells_both_forest": 682697,
+   "lidar_mean": 0.053,
+   "landfire_mean": 0.076,
+   "bias": -0.024,
+   "mae": 0.031,
+   "rmse": 0.04,
+   "big_difference": 0.1,
+   "pct_big_difference": 1.332
+  },
+  {
+   "landfire": "LF2025",
+   "layer": "cc",
+   "cells": 1090825,
+   "pct_forest_lidar": 82.723,
+   "pct_forest_landfire": 66.354,
+   "pct_forest_agree": 77.414,
+   "cells_both_forest": 689898,
+   "lidar_mean": 49.354,
+   "landfire_mean": 41.519,
+   "bias": 7.836,
+   "mae": 14.319,
+   "rmse": 17.522,
+   "big_difference": 30.0,
+   "pct_big_difference": 8.765
+  },
+  {
+   "landfire": "LF2025",
+   "layer": "ch",
+   "cells": 1090825,
+   "pct_forest_lidar": 82.723,
+   "pct_forest_landfire": 66.354,
+   "pct_forest_agree": 77.414,
+   "cells_both_forest": 689898,
+   "lidar_mean": 24.274,
+   "landfire_mean": 21.472,
+   "bias": 2.802,
+   "mae": 6.346,
+   "rmse": 8.158,
+   "big_difference": 10.0,
+   "pct_big_difference": 20.544
+  },
+  {
+   "landfire": "LF2025",
+   "layer": "cbh",
+   "cells": 1090825,
+   "pct_forest_lidar": 82.723,
+   "pct_forest_landfire": 66.354,
+   "pct_forest_agree": 77.414,
+   "cells_both_forest": 689898,
+   "lidar_mean": 2.646,
+   "landfire_mean": 1.356,
+   "bias": 1.291,
+   "mae": 1.588,
+   "rmse": 2.326,
+   "big_difference": 2.0,
+   "pct_big_difference": 15.945
+  },
+  {
+   "landfire": "LF2025",
+   "layer": "cbd",
+   "cells": 1090825,
+   "pct_forest_lidar": 82.723,
+   "pct_forest_landfire": 66.354,
+   "pct_forest_agree": 77.414,
+   "cells_both_forest": 689898,
+   "lidar_mean": 0.053,
+   "landfire_mean": 0.076,
+   "bias": -0.023,
+   "mae": 0.031,
+   "rmse": 0.039,
+   "big_difference": 0.1,
+   "pct_big_difference": 1.296
+  }
+ ],
+ "base_height": [
+  {
+   "threshold_kg_m3": 0.01,
+   "pct_at_floor": 81.95,
+   "p10_m": 2.0,
+   "median_m": 2.0,
+   "p90_m": 5.0,
+   "pct_no_layer_reaches_it": 1.12
+  },
+  {
+   "threshold_kg_m3": 0.02,
+   "pct_at_floor": 65.67,
+   "p10_m": 2.0,
+   "median_m": 2.0,
+   "p90_m": 11.0,
+   "pct_no_layer_reaches_it": 6.36
+  },
+  {
+   "threshold_kg_m3": 0.03,
+   "pct_at_floor": 46.94,
+   "p10_m": 2.0,
+   "median_m": 3.0,
+   "p90_m": 23.25,
+   "pct_no_layer_reaches_it": 19.31
+  },
+  {
+   "threshold_kg_m3": 0.05,
+   "pct_at_floor": 22.24,
+   "p10_m": 2.0,
+   "median_m": 16.25,
+   "p90_m": 30.25,
+   "pct_no_layer_reaches_it": 56.92
+  }
+ ],
+ "ground_change": [
+  {
+   "kind": "Likely grading or construction",
+   "sites": 187,
+   "acres": 106,
+   "cut_yd3": 509570,
+   "fill_yd3": 609832
+  },
+  {
+   "kind": "Likely snow in one survey",
+   "sites": 87,
+   "acres": 38,
+   "cut_yd3": 335367,
+   "fill_yd3": 67259
+  },
+  {
+   "kind": "Other ground change",
+   "sites": 27,
+   "acres": 5,
+   "cut_yd3": 25498,
+   "fill_yd3": 8259
+  },
+  {
+   "kind": "Possible debris flow or gully",
+   "sites": 4,
+   "acres": 1,
+   "cut_yd3": 5714,
+   "fill_yd3": 2364
+  },
+  {
+   "kind": "Possible slide or rockfall",
+   "sites": 10,
+   "acres": 2,
+   "cut_yd3": 8758,
+   "fill_yd3": 4748
+  },
+  {
+   "kind": "Stream channel change or restoration",
+   "sites": 71,
+   "acres": 24,
+   "cut_yd3": 71385,
+   "fill_yd3": 70850
+  },
+  {
+   "kind": "Uncertain, cliff, brush, or rough ground",
+   "sites": 420,
+   "acres": 96,
+   "cut_yd3": 546758,
+   "fill_yd3": 91864
+  }
+ ],
+ "flow_lines": null,
+ "basin": {
+  "land_acres": 204931.7544286231,
+  "data_acres": 198371.105865887,
+  "cover_median": 42.613887786865234,
+  "cover_40_pct": 54.025832504649784,
+  "cover": [
+   {
+    "from": 0,
+    "to": 10,
+    "acres": 26568.847520148975,
+    "pct": 13.393506783246654
+   },
+   {
+    "from": 10,
+    "to": 25,
+    "acres": 26589.530242736582,
+    "pct": 13.403933061054264
+   },
+   {
+    "from": 25,
+    "to": 40,
+    "acres": 38041.08671027583,
+    "pct": 19.176727651049298
+   },
+   {
+    "from": 40,
+    "to": 60,
+    "acres": 61724.36083715358,
+    "pct": 31.115600514363038
+   },
+   {
+    "from": 60,
+    "to": null,
+    "acres": 45447.280555572026,
+    "pct": 22.910231990286746
+   }
+  ],
+  "height_acres": 171802.25834573802,
+  "height_median": 23.75,
+  "height": [
+   {
+    "from": 0,
+    "to": 10,
+    "acres": 6612.688961504931,
+    "pct": 3.8490116632794398
+   },
+   {
+    "from": 10,
+    "to": 20,
+    "acres": 42881.06619064281,
+    "pct": 24.959547449223958
+   },
+   {
+    "from": 20,
+    "to": 30,
+    "acres": 91133.19080293442,
+    "pct": 53.045397470582905
+   },
+   {
+    "from": 30,
+    "to": 40,
+    "acres": 29588.080228206785,
+    "pct": 17.222171881270146
+   },
+   {
+    "from": 40,
+    "to": null,
+    "acres": 1587.2321624490714,
+    "pct": 0.9238715356435515
+   }
+  ],
+  "slope_acres": 194865.3226109355,
+  "slope_median": 25.992549896240234,
+  "slope": [
+   {
+    "from": 0,
+    "to": 5,
+    "acres": 20844.749603148714,
+    "pct": 10.697003101350647
+   },
+   {
+    "from": 5,
+    "to": 15,
+    "acres": 38265.97734142257,
+    "pct": 19.637140579303438
+   },
+   {
+    "from": 15,
+    "to": 30,
+    "acres": 51007.5228770186,
+    "pct": 26.17578242941628
+   },
+   {
+    "from": 30,
+    "to": 50,
+    "acres": 51915.610538156034,
+    "pct": 26.64179025932171
+   },
+   {
+    "from": 50,
+    "to": null,
+    "acres": 32831.462251189565,
+    "pct": 16.848283630607924
+   }
+  ],
+  "mean_all_cells": {
+   "cover_30m": 37.20979690551758,
+   "slope_pct_10m": 29.912269592285156
+  },
+  "gt2_median": 12.4569673538208,
+  "all_median": 5.104299545288086
+ },
+ "packages": {
+  "numpy": "2.3.5",
+  "pandas": "3.0.0",
+  "scipy": "1.16.3",
+  "yaml": "6.0.2",
+  "requests": "2.32.5",
+  "osgeo": "3.12.2e",
+  "laspy": "2.7.0",
+  "lazrs": ""
+ },
+ "files": {
+  "basin_1m": {
+   "lidar2022_chm_1m": 4404.095,
+   "lidar2022_cover5m_1m": 811.033,
+   "lidar2022_cover_1m": 903.94,
+   "lidar2022_dsm_1m": 2635.289,
+   "lidar2022_dtm_1m": 2088.244,
+   "lidar2022_hillshade_1m": 731.686,
+   "lidar2022_midcanopy_1m": 907.48,
+   "lidar2022_slope_1m": 3941.81
+  },
+  "metrics_30m": {
+   "lidar2022_cover5m_30m": 3.628,
+   "lidar2022_cover_30m": 3.649,
+   "lidar2022_ground_density_30m": 3.433,
+   "lidar2022_midcanopy_30m": 3.651,
+   "lidar2022_p95_30m": 1.218,
+   "lidar2022_return_density_30m": 3.671,
+   "lidar2022_solid_frac_30m": 3.432
+  },
+  "height_stats_30m": {
+   "lidar2022_all_cv": 3.573,
+   "lidar2022_all_kurt": 3.78,
+   "lidar2022_all_max": 3.664,
+   "lidar2022_all_mean": 3.812,
+   "lidar2022_all_median": 3.853,
+   "lidar2022_all_p10": 3.65,
+   "lidar2022_all_p25": 3.807,
+   "lidar2022_all_p75": 3.746,
+   "lidar2022_all_p90": 3.684,
+   "lidar2022_all_sd": 3.767,
+   "lidar2022_all_skew": 3.962,
+   "lidar2022_aspect_deg": 3.319,
+   "lidar2022_cover_gt2m_pct": 3.653,
+   "lidar2022_elev_m": 2.573,
+   "lidar2022_gt2_cv": 3.551,
+   "lidar2022_gt2_kurt": 3.485,
+   "lidar2022_gt2_max": 3.494,
+   "lidar2022_gt2_mean": 3.453,
+   "lidar2022_gt2_median": 3.472,
+   "lidar2022_gt2_p10": 3.441,
+   "lidar2022_gt2_p25": 3.535,
+   "lidar2022_gt2_p75": 3.426,
+   "lidar2022_gt2_p90": 3.451,
+   "lidar2022_gt2_sd": 3.537,
+   "lidar2022_gt2_skew": 3.942,
+   "lidar2022_hli": 3.147,
+   "lidar2022_hsp_as_coded": 3.636,
+   "lidar2022_hsp_standardized": 3.726,
+   "lidar2022_slope_deg": 3.437,
+   "lidar2022_understory_frac_2_8m": 3.643
+  },
+  "sig_package": {
+   "lidar2022_all_cv": 3.61,
+   "lidar2022_all_kurt": 3.816,
+   "lidar2022_all_max": 3.701,
+   "lidar2022_all_mean": 3.848,
+   "lidar2022_all_median": 3.887,
+   "lidar2022_all_p10": 3.687,
+   "lidar2022_all_p25": 3.843,
+   "lidar2022_all_p75": 3.782,
+   "lidar2022_all_p90": 3.72,
+   "lidar2022_all_sd": 3.805,
+   "lidar2022_all_skew": 3.995,
+   "lidar2022_aspect_deg": 3.349,
+   "lidar2022_cover_gt2m_pct": 3.69,
+   "lidar2022_elev_m": 2.61,
+   "lidar2022_gt2_cv": 3.586,
+   "lidar2022_gt2_kurt": 3.52,
+   "lidar2022_gt2_max": 3.529,
+   "lidar2022_gt2_mean": 3.488,
+   "lidar2022_gt2_median": 3.507,
+   "lidar2022_gt2_p10": 3.476,
+   "lidar2022_gt2_p25": 3.569,
+   "lidar2022_gt2_p75": 3.461,
+   "lidar2022_gt2_p90": 3.485,
+   "lidar2022_gt2_sd": 3.572,
+   "lidar2022_gt2_skew": 3.973,
+   "lidar2022_hli": 3.192,
+   "lidar2022_hsp_as_coded": 3.664,
+   "lidar2022_hsp_standardized": 3.751,
+   "lidar2022_slope_deg": 3.472,
+   "lidar2022_understory_frac_2_8m": 3.678
+  },
+  "terrain_10m": {
+   "lidar2022_aspect_deg_10m": 28.661,
+   "lidar2022_dist_water_m_10m": 12.35,
+   "lidar2022_eastness_10m": 30.278,
+   "lidar2022_elev_10m_mean": 20.671,
+   "lidar2022_hli_10m": 27.363,
+   "lidar2022_northness_10m": 30.346,
+   "lidar2022_slope_deg_10m": 29.949,
+   "lidar2022_tpi_150m_10m": 31.821,
+   "lidar2022_tpi_500m_10m": 29.681
+  },
+  "fuels_30m": {
+   "lidar2022_cbd_30m": 3.435,
+   "lidar2022_cbh_30m": 0.484,
+   "lidar2022_cc_30m": 3.397,
+   "lidar2022_cfl_30m": 3.435,
+   "lidar2022_ch_30m": 1.182
+  },
+  "fuels_landfire_grid": {
+   "diff_lidar_minus_LF2023_cbd": 1.852,
+   "diff_lidar_minus_LF2023_cbh": 1.968,
+   "diff_lidar_minus_LF2023_cc": 1.381,
+   "diff_lidar_minus_LF2023_ch": 2.214,
+   "diff_lidar_minus_LF2025_cbd": 1.869,
+   "diff_lidar_minus_LF2025_cbh": 1.973,
+   "diff_lidar_minus_LF2025_cc": 1.394,
+   "diff_lidar_minus_LF2025_ch": 2.226,
+   "lidar2022_aspect_deg": 1.132,
+   "lidar2022_cbd_landfire_units": 0.676,
+   "lidar2022_cbh_landfire_units": 0.363,
+   "lidar2022_cc_landfire_units": 1.114,
+   "lidar2022_ch_landfire_units": 1.111,
+   "lidar2022_elev_m": 0.77,
+   "lidar2022_slope_deg": 0.671
+  }
+ },
+ "places": [
+  {
+   "site_id": 1,
+   "kind": "Likely grading or construction",
+   "lat": 38.8744,
+   "lon": -119.9871,
+   "acres": 19.5,
+   "cut_yd3": 226669.0,
+   "fill_yd3": 175641.0,
+   "max_cut_ft": 37.3,
+   "max_fill_ft": 23.7
+  },
+  {
+   "site_id": 2,
+   "kind": "Likely grading or construction",
+   "lat": 38.9021,
+   "lon": -120.007,
+   "acres": 4.8,
+   "cut_yd3": 5966.0,
+   "fill_yd3": 85865.0,
+   "max_cut_ft": 17.2,
+   "max_fill_ft": 50.6
+  },
+  {
+   "site_id": 3,
+   "kind": "Likely grading or construction",
+   "lat": 38.9769,
+   "lon": -119.9013,
+   "acres": 3.8,
+   "cut_yd3": 12932.0,
+   "fill_yd3": 65568.0,
+   "max_cut_ft": 31.1,
+   "max_fill_ft": 32.0
+  },
+  {
+   "site_id": 4,
+   "kind": "Likely grading or construction",
+   "lat": 38.9624,
+   "lon": -119.9373,
+   "acres": 4.0,
+   "cut_yd3": 44297.0,
+   "fill_yd3": 716.0,
+   "max_cut_ft": 24.6,
+   "max_fill_ft": 3.8
+  },
+  {
+   "site_id": 5,
+   "kind": "Likely grading or construction",
+   "lat": 38.9648,
+   "lon": -119.9394,
+   "acres": 3.0,
+   "cut_yd3": 0.0,
+   "fill_yd3": 40257.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 16.1
+  },
+  {
+   "site_id": 6,
+   "kind": "Likely grading or construction",
+   "lat": 38.9394,
+   "lon": -120.0033,
+   "acres": 7.6,
+   "cut_yd3": 39387.0,
+   "fill_yd3": 184.0,
+   "max_cut_ft": 8.4,
+   "max_fill_ft": 3.0
+  },
+  {
+   "site_id": 7,
+   "kind": "Likely grading or construction",
+   "lat": 38.9745,
+   "lon": -119.9462,
+   "acres": 7.5,
+   "cut_yd3": 104.0,
+   "fill_yd3": 39314.0,
+   "max_cut_ft": 3.1,
+   "max_fill_ft": 10.4
+  },
+  {
+   "site_id": 11,
+   "kind": "Likely grading or construction",
+   "lat": 38.9113,
+   "lon": -119.986,
+   "acres": 1.4,
+   "cut_yd3": 26260.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 27.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 14,
+   "kind": "Likely grading or construction",
+   "lat": 39.2962,
+   "lon": -119.9289,
+   "acres": 1.4,
+   "cut_yd3": 0.0,
+   "fill_yd3": 16424.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 21.8
+  },
+  {
+   "site_id": 16,
+   "kind": "Likely grading or construction",
+   "lat": 39.241,
+   "lon": -119.9281,
+   "acres": 0.6,
+   "cut_yd3": 0.0,
+   "fill_yd3": 14579.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 31.2
+  },
+  {
+   "site_id": 19,
+   "kind": "Likely grading or construction",
+   "lat": 38.9476,
+   "lon": -119.9576,
+   "acres": 1.2,
+   "cut_yd3": 2843.0,
+   "fill_yd3": 9000.0,
+   "max_cut_ft": 6.7,
+   "max_fill_ft": 10.3
+  },
+  {
+   "site_id": 23,
+   "kind": "Likely grading or construction",
+   "lat": 38.966,
+   "lon": -119.9476,
+   "acres": 2.3,
+   "cut_yd3": 959.0,
+   "fill_yd3": 9643.0,
+   "max_cut_ft": 4.6,
+   "max_fill_ft": 5.5
+  },
+  {
+   "site_id": 25,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1021,
+   "lon": -120.203,
+   "acres": 1.7,
+   "cut_yd3": 10537.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 31,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8926,
+   "lon": -119.9931,
+   "acres": 1.6,
+   "cut_yd3": 4533.0,
+   "fill_yd3": 4454.0,
+   "max_cut_ft": 4.5,
+   "max_fill_ft": 7.1
+  },
+  {
+   "site_id": 33,
+   "kind": "Likely grading or construction",
+   "lat": 38.9316,
+   "lon": -119.9609,
+   "acres": 1.5,
+   "cut_yd3": 7980.0,
+   "fill_yd3": 426.0,
+   "max_cut_ft": 5.7,
+   "max_fill_ft": 3.0
+  },
+  {
+   "site_id": 34,
+   "kind": "Likely grading or construction",
+   "lat": 38.9641,
+   "lon": -119.9484,
+   "acres": 1.7,
+   "cut_yd3": 1770.0,
+   "fill_yd3": 6579.0,
+   "max_cut_ft": 5.7,
+   "max_fill_ft": 6.4
+  },
+  {
+   "site_id": 37,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9043,
+   "lon": -119.9905,
+   "acres": 1.0,
+   "cut_yd3": 1375.0,
+   "fill_yd3": 6310.0,
+   "max_cut_ft": 5.9,
+   "max_fill_ft": 7.0
+  },
+  {
+   "site_id": 38,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9467,
+   "lon": -119.9596,
+   "acres": 1.6,
+   "cut_yd3": 4858.0,
+   "fill_yd3": 2688.0,
+   "max_cut_ft": 6.5,
+   "max_fill_ft": 3.2
+  },
+  {
+   "site_id": 39,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1369,
+   "lon": -119.9271,
+   "acres": 2.0,
+   "cut_yd3": 0.0,
+   "fill_yd3": 7477.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 4.2
+  },
+  {
+   "site_id": 40,
+   "kind": "Likely grading or construction",
+   "lat": 39.2221,
+   "lon": -119.9284,
+   "acres": 0.6,
+   "cut_yd3": 7134.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 17.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 42,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.2045,
+   "lon": -120.1017,
+   "acres": 0.8,
+   "cut_yd3": 2135.0,
+   "fill_yd3": 4539.0,
+   "max_cut_ft": 8.6,
+   "max_fill_ft": 10.9
+  },
+  {
+   "site_id": 44,
+   "kind": "Likely grading or construction",
+   "lat": 39.1074,
+   "lon": -120.1975,
+   "acres": 0.7,
+   "cut_yd3": 0.0,
+   "fill_yd3": 6457.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 14.9
+  },
+  {
+   "site_id": 47,
+   "kind": "Likely grading or construction",
+   "lat": 39.2304,
+   "lon": -120.0042,
+   "acres": 0.6,
+   "cut_yd3": 1504.0,
+   "fill_yd3": 4552.0,
+   "max_cut_ft": 10.1,
+   "max_fill_ft": 13.5
+  },
+  {
+   "site_id": 48,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9009,
+   "lon": -119.9912,
+   "acres": 0.9,
+   "cut_yd3": 0.0,
+   "fill_yd3": 5952.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 5.6
+  },
+  {
+   "site_id": 51,
+   "kind": "Likely grading or construction",
+   "lat": 39.164,
+   "lon": -120.1491,
+   "acres": 0.8,
+   "cut_yd3": 944.0,
+   "fill_yd3": 4703.0,
+   "max_cut_ft": 10.0,
+   "max_fill_ft": 9.3
+  },
+  {
+   "site_id": 53,
+   "kind": "Likely grading or construction",
+   "lat": 38.969,
+   "lon": -119.9087,
+   "acres": 0.7,
+   "cut_yd3": 2343.0,
+   "fill_yd3": 3278.0,
+   "max_cut_ft": 10.5,
+   "max_fill_ft": 12.9
+  },
+  {
+   "site_id": 58,
+   "kind": "Likely grading or construction",
+   "lat": 39.1636,
+   "lon": -120.1478,
+   "acres": 0.6,
+   "cut_yd3": 122.0,
+   "fill_yd3": 5282.0,
+   "max_cut_ft": 2.6,
+   "max_fill_ft": 9.6
+  },
+  {
+   "site_id": 63,
+   "kind": "Likely grading or construction",
+   "lat": 38.9165,
+   "lon": -119.9793,
+   "acres": 0.6,
+   "cut_yd3": 1787.0,
+   "fill_yd3": 3421.0,
+   "max_cut_ft": 9.8,
+   "max_fill_ft": 9.5
+  },
+  {
+   "site_id": 66,
+   "kind": "Likely grading or construction",
+   "lat": 39.2494,
+   "lon": -119.9925,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 5020.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 24.2
+  },
+  {
+   "site_id": 77,
+   "kind": "Likely grading or construction",
+   "lat": 39.1645,
+   "lon": -120.1512,
+   "acres": 0.5,
+   "cut_yd3": 3356.0,
+   "fill_yd3": 1124.0,
+   "max_cut_ft": 13.5,
+   "max_fill_ft": 11.0
+  },
+  {
+   "site_id": 79,
+   "kind": "Likely grading or construction",
+   "lat": 39.2323,
+   "lon": -119.9333,
+   "acres": 0.4,
+   "cut_yd3": 4408.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 22.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 80,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.936,
+   "lon": -119.9095,
+   "acres": 0.5,
+   "cut_yd3": 3993.0,
+   "fill_yd3": 394.0,
+   "max_cut_ft": 12.3,
+   "max_fill_ft": 3.4
+  },
+  {
+   "site_id": 81,
+   "kind": "Likely grading or construction",
+   "lat": 38.89,
+   "lon": -119.9939,
+   "acres": 1.1,
+   "cut_yd3": 4128.0,
+   "fill_yd3": 248.0,
+   "max_cut_ft": 3.6,
+   "max_fill_ft": 4.3
+  },
+  {
+   "site_id": 82,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.2493,
+   "lon": -119.9775,
+   "acres": 0.5,
+   "cut_yd3": 0.0,
+   "fill_yd3": 4352.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 8.8
+  },
+  {
+   "site_id": 83,
+   "kind": "Likely grading or construction",
+   "lat": 38.8986,
+   "lon": -119.9031,
+   "acres": 1.1,
+   "cut_yd3": 4340.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 3.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 86,
+   "kind": "Likely grading or construction",
+   "lat": 39.246,
+   "lon": -119.9405,
+   "acres": 0.8,
+   "cut_yd3": 0.0,
+   "fill_yd3": 4230.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 9.0
+  },
+  {
+   "site_id": 87,
+   "kind": "Likely grading or construction",
+   "lat": 39.2382,
+   "lon": -120.0303,
+   "acres": 0.5,
+   "cut_yd3": 4226.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 9.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 88,
+   "kind": "Likely grading or construction",
+   "lat": 39.2292,
+   "lon": -120.0054,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 4209.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 16.9
+  },
+  {
+   "site_id": 89,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9661,
+   "lon": -119.9374,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 4128.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 18.3
+  },
+  {
+   "site_id": 92,
+   "kind": "Likely grading or construction",
+   "lat": 38.9099,
+   "lon": -119.9895,
+   "acres": 0.4,
+   "cut_yd3": 4067.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 10.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 99,
+   "kind": "Possible debris flow or gully",
+   "lat": 38.9196,
+   "lon": -120.1386,
+   "acres": 0.2,
+   "cut_yd3": 3787.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 28.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 102,
+   "kind": "Likely grading or construction",
+   "lat": 38.9732,
+   "lon": -119.9325,
+   "acres": 0.7,
+   "cut_yd3": 1901.0,
+   "fill_yd3": 1721.0,
+   "max_cut_ft": 6.3,
+   "max_fill_ft": 6.4
+  },
+  {
+   "site_id": 103,
+   "kind": "Likely grading or construction",
+   "lat": 39.2447,
+   "lon": -120.0486,
+   "acres": 0.8,
+   "cut_yd3": 3618.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 105,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1075,
+   "lon": -120.1628,
+   "acres": 0.3,
+   "cut_yd3": 3572.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 11.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 107,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9027,
+   "lon": -119.9908,
+   "acres": 0.6,
+   "cut_yd3": 254.0,
+   "fill_yd3": 3299.0,
+   "max_cut_ft": 4.1,
+   "max_fill_ft": 5.0
+  },
+  {
+   "site_id": 108,
+   "kind": "Likely grading or construction",
+   "lat": 39.294,
+   "lon": -119.929,
+   "acres": 0.3,
+   "cut_yd3": 3515.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 12.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 109,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9631,
+   "lon": -119.939,
+   "acres": 0.7,
+   "cut_yd3": 1119.0,
+   "fill_yd3": 2374.0,
+   "max_cut_ft": 4.9,
+   "max_fill_ft": 4.6
+  },
+  {
+   "site_id": 110,
+   "kind": "Likely grading or construction",
+   "lat": 38.9591,
+   "lon": -119.9425,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 3485.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 16.8
+  },
+  {
+   "site_id": 113,
+   "kind": "Likely grading or construction",
+   "lat": 39.0416,
+   "lon": -120.1214,
+   "acres": 0.4,
+   "cut_yd3": 761.0,
+   "fill_yd3": 2653.0,
+   "max_cut_ft": 7.6,
+   "max_fill_ft": 13.1
+  },
+  {
+   "site_id": 115,
+   "kind": "Likely grading or construction",
+   "lat": 38.932,
+   "lon": -120.002,
+   "acres": 0.9,
+   "cut_yd3": 0.0,
+   "fill_yd3": 3377.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 4.6
+  },
+  {
+   "site_id": 116,
+   "kind": "Likely grading or construction",
+   "lat": 38.9622,
+   "lon": -119.9177,
+   "acres": 0.4,
+   "cut_yd3": 0.0,
+   "fill_yd3": 3376.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 10.9
+  },
+  {
+   "site_id": 117,
+   "kind": "Likely grading or construction",
+   "lat": 38.8875,
+   "lon": -119.9933,
+   "acres": 0.8,
+   "cut_yd3": 3363.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 3.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 118,
+   "kind": "Likely grading or construction",
+   "lat": 39.2488,
+   "lon": -119.994,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 3362.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 18.7
+  },
+  {
+   "site_id": 120,
+   "kind": "Likely grading or construction",
+   "lat": 39.2491,
+   "lon": -119.9767,
+   "acres": 0.3,
+   "cut_yd3": 3315.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 17.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 122,
+   "kind": "Other ground change",
+   "lat": 39.0906,
+   "lon": -120.2018,
+   "acres": 0.4,
+   "cut_yd3": 3276.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 9.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 123,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1012,
+   "lon": -120.2052,
+   "acres": 0.4,
+   "cut_yd3": 963.0,
+   "fill_yd3": 2295.0,
+   "max_cut_ft": 7.5,
+   "max_fill_ft": 8.6
+  },
+  {
+   "site_id": 124,
+   "kind": "Likely grading or construction",
+   "lat": 39.2454,
+   "lon": -120.0279,
+   "acres": 0.7,
+   "cut_yd3": 2164.0,
+   "fill_yd3": 1091.0,
+   "max_cut_ft": 5.0,
+   "max_fill_ft": 5.3
+  },
+  {
+   "site_id": 126,
+   "kind": "Possible slide or rockfall",
+   "lat": 38.9197,
+   "lon": -120.1406,
+   "acres": 0.2,
+   "cut_yd3": 3227.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 18.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 128,
+   "kind": "Likely grading or construction",
+   "lat": 38.9018,
+   "lon": -120.0119,
+   "acres": 0.4,
+   "cut_yd3": 0.0,
+   "fill_yd3": 3159.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 8.1
+  },
+  {
+   "site_id": 134,
+   "kind": "Likely grading or construction",
+   "lat": 39.2536,
+   "lon": -119.9717,
+   "acres": 0.3,
+   "cut_yd3": 3011.0,
+   "fill_yd3": 96.0,
+   "max_cut_ft": 9.6,
+   "max_fill_ft": 2.4
+  },
+  {
+   "site_id": 136,
+   "kind": "Likely grading or construction",
+   "lat": 38.9263,
+   "lon": -119.9685,
+   "acres": 0.7,
+   "cut_yd3": 2591.0,
+   "fill_yd3": 466.0,
+   "max_cut_ft": 4.3,
+   "max_fill_ft": 6.2
+  },
+  {
+   "site_id": 141,
+   "kind": "Other ground change",
+   "lat": 38.7582,
+   "lon": -120.0414,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2989.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 12.1
+  },
+  {
+   "site_id": 142,
+   "kind": "Likely grading or construction",
+   "lat": 39.0969,
+   "lon": -120.1676,
+   "acres": 0.5,
+   "cut_yd3": 2547.0,
+   "fill_yd3": 438.0,
+   "max_cut_ft": 9.0,
+   "max_fill_ft": 5.8
+  },
+  {
+   "site_id": 144,
+   "kind": "Possible slide or rockfall",
+   "lat": 38.8068,
+   "lon": -119.9783,
+   "acres": 0.4,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2899.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 12.7
+  },
+  {
+   "site_id": 149,
+   "kind": "Likely grading or construction",
+   "lat": 38.851,
+   "lon": -120.0225,
+   "acres": 0.6,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2827.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 7.5
+  },
+  {
+   "site_id": 155,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8982,
+   "lon": -119.9922,
+   "acres": 0.4,
+   "cut_yd3": 347.0,
+   "fill_yd3": 2383.0,
+   "max_cut_ft": 3.8,
+   "max_fill_ft": 6.0
+  },
+  {
+   "site_id": 156,
+   "kind": "Likely grading or construction",
+   "lat": 39.1636,
+   "lon": -120.1521,
+   "acres": 0.4,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2711.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 9.2
+  },
+  {
+   "site_id": 159,
+   "kind": "Likely grading or construction",
+   "lat": 39.0031,
+   "lon": -119.9534,
+   "acres": 0.2,
+   "cut_yd3": 2628.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 21.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 164,
+   "kind": "Likely grading or construction",
+   "lat": 38.9119,
+   "lon": -120.0175,
+   "acres": 0.5,
+   "cut_yd3": 1101.0,
+   "fill_yd3": 1471.0,
+   "max_cut_ft": 3.5,
+   "max_fill_ft": 8.0
+  },
+  {
+   "site_id": 165,
+   "kind": "Likely grading or construction",
+   "lat": 39.0849,
+   "lon": -119.9211,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2561.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 17.1
+  },
+  {
+   "site_id": 166,
+   "kind": "Likely grading or construction",
+   "lat": 39.2145,
+   "lon": -119.9288,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2561.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 10.3
+  },
+  {
+   "site_id": 169,
+   "kind": "Likely grading or construction",
+   "lat": 39.1386,
+   "lon": -120.1671,
+   "acres": 0.2,
+   "cut_yd3": 2532.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 15.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 172,
+   "kind": "Other ground change",
+   "lat": 38.9511,
+   "lon": -120.1199,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2439.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 18.4
+  },
+  {
+   "site_id": 179,
+   "kind": "Likely grading or construction",
+   "lat": 39.0393,
+   "lon": -119.9455,
+   "acres": 0.4,
+   "cut_yd3": 1740.0,
+   "fill_yd3": 578.0,
+   "max_cut_ft": 7.1,
+   "max_fill_ft": 7.6
+  },
+  {
+   "site_id": 180,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.013,
+   "lon": -119.9439,
+   "acres": 0.3,
+   "cut_yd3": 2302.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 181,
+   "kind": "Likely grading or construction",
+   "lat": 39.2462,
+   "lon": -119.9664,
+   "acres": 0.3,
+   "cut_yd3": 2085.0,
+   "fill_yd3": 184.0,
+   "max_cut_ft": 9.6,
+   "max_fill_ft": 4.9
+  },
+  {
+   "site_id": 189,
+   "kind": "Likely grading or construction",
+   "lat": 38.9288,
+   "lon": -119.9942,
+   "acres": 0.5,
+   "cut_yd3": 2253.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 192,
+   "kind": "Likely grading or construction",
+   "lat": 39.2487,
+   "lon": -119.9793,
+   "acres": 0.3,
+   "cut_yd3": 2218.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 10.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 196,
+   "kind": "Likely grading or construction",
+   "lat": 39.1733,
+   "lon": -120.142,
+   "acres": 0.5,
+   "cut_yd3": 1190.0,
+   "fill_yd3": 994.0,
+   "max_cut_ft": 4.4,
+   "max_fill_ft": 4.5
+  },
+  {
+   "site_id": 200,
+   "kind": "Likely grading or construction",
+   "lat": 38.9749,
+   "lon": -119.9479,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2153.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 6.9
+  },
+  {
+   "site_id": 201,
+   "kind": "Likely grading or construction",
+   "lat": 39.0824,
+   "lon": -119.9365,
+   "acres": 0.4,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2147.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 4.9
+  },
+  {
+   "site_id": 202,
+   "kind": "Likely grading or construction",
+   "lat": 39.2222,
+   "lon": -119.9295,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2146.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 10.5
+  },
+  {
+   "site_id": 205,
+   "kind": "Likely grading or construction",
+   "lat": 39.23,
+   "lon": -120.0048,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2101.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 13.5
+  },
+  {
+   "site_id": 210,
+   "kind": "Likely grading or construction",
+   "lat": 39.1629,
+   "lon": -120.1444,
+   "acres": 0.5,
+   "cut_yd3": 0.0,
+   "fill_yd3": 2032.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.5
+  },
+  {
+   "site_id": 214,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8453,
+   "lon": -119.9329,
+   "acres": 0.4,
+   "cut_yd3": 1991.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 215,
+   "kind": "Likely grading or construction",
+   "lat": 38.8751,
+   "lon": -120.0036,
+   "acres": 0.4,
+   "cut_yd3": 1983.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 218,
+   "kind": "Likely grading or construction",
+   "lat": 39.1059,
+   "lon": -119.9158,
+   "acres": 0.6,
+   "cut_yd3": 1978.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 3.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 219,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8418,
+   "lon": -120.0174,
+   "acres": 0.2,
+   "cut_yd3": 1539.0,
+   "fill_yd3": 396.0,
+   "max_cut_ft": 11.8,
+   "max_fill_ft": 6.9
+  },
+  {
+   "site_id": 220,
+   "kind": "Possible debris flow or gully",
+   "lat": 38.8564,
+   "lon": -119.9516,
+   "acres": 0.4,
+   "cut_yd3": 1927.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 225,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1673,
+   "lon": -120.1464,
+   "acres": 0.6,
+   "cut_yd3": 1899.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 3.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 231,
+   "kind": "Likely grading or construction",
+   "lat": 38.9158,
+   "lon": -119.9029,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1869.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 8.9
+  },
+  {
+   "site_id": 232,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9067,
+   "lon": -119.9902,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1856.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 7.3
+  },
+  {
+   "site_id": 236,
+   "kind": "Likely grading or construction",
+   "lat": 38.929,
+   "lon": -119.9679,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1849.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 9.0
+  },
+  {
+   "site_id": 238,
+   "kind": "Likely grading or construction",
+   "lat": 39.249,
+   "lon": -119.9535,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1833.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 10.3
+  },
+  {
+   "site_id": 239,
+   "kind": "Other ground change",
+   "lat": 38.8551,
+   "lon": -119.9536,
+   "acres": 0.3,
+   "cut_yd3": 1827.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 241,
+   "kind": "Likely grading or construction",
+   "lat": 39.2065,
+   "lon": -119.9295,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1825.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 10.1
+  },
+  {
+   "site_id": 245,
+   "kind": "Other ground change",
+   "lat": 38.8497,
+   "lon": -119.9548,
+   "acres": 0.4,
+   "cut_yd3": 1791.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 246,
+   "kind": "Likely grading or construction",
+   "lat": 38.9703,
+   "lon": -119.9469,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1785.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 6.3
+  },
+  {
+   "site_id": 247,
+   "kind": "Likely grading or construction",
+   "lat": 38.9665,
+   "lon": -119.936,
+   "acres": 0.3,
+   "cut_yd3": 1775.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 8.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 248,
+   "kind": "Likely grading or construction",
+   "lat": 39.1838,
+   "lon": -120.1216,
+   "acres": 0.5,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1771.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.1
+  },
+  {
+   "site_id": 249,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9862,
+   "lon": -119.8931,
+   "acres": 0.4,
+   "cut_yd3": 436.0,
+   "fill_yd3": 1324.0,
+   "max_cut_ft": 3.5,
+   "max_fill_ft": 4.3
+  },
+  {
+   "site_id": 251,
+   "kind": "Likely grading or construction",
+   "lat": 39.1649,
+   "lon": -120.1456,
+   "acres": 0.5,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1748.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.7
+  },
+  {
+   "site_id": 262,
+   "kind": "Likely grading or construction",
+   "lat": 38.962,
+   "lon": -119.9465,
+   "acres": 0.3,
+   "cut_yd3": 262.0,
+   "fill_yd3": 1408.0,
+   "max_cut_ft": 4.7,
+   "max_fill_ft": 6.1
+  },
+  {
+   "site_id": 263,
+   "kind": "Likely grading or construction",
+   "lat": 38.964,
+   "lon": -119.9451,
+   "acres": 0.5,
+   "cut_yd3": 573.0,
+   "fill_yd3": 1086.0,
+   "max_cut_ft": 3.4,
+   "max_fill_ft": 3.0
+  },
+  {
+   "site_id": 267,
+   "kind": "Likely grading or construction",
+   "lat": 38.8998,
+   "lon": -120.0096,
+   "acres": 0.3,
+   "cut_yd3": 990.0,
+   "fill_yd3": 610.0,
+   "max_cut_ft": 7.2,
+   "max_fill_ft": 4.1
+  },
+  {
+   "site_id": 268,
+   "kind": "Other ground change",
+   "lat": 39.2169,
+   "lon": -120.1231,
+   "acres": 0.1,
+   "cut_yd3": 1579.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 18.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 269,
+   "kind": "Other ground change",
+   "lat": 38.8112,
+   "lon": -120.0031,
+   "acres": 0.3,
+   "cut_yd3": 1578.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 275,
+   "kind": "Likely grading or construction",
+   "lat": 39.1775,
+   "lon": -120.1481,
+   "acres": 0.2,
+   "cut_yd3": 1564.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 11.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 276,
+   "kind": "Other ground change",
+   "lat": 39.0749,
+   "lon": -119.9429,
+   "acres": 0.2,
+   "cut_yd3": 1563.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 9.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 279,
+   "kind": "Likely grading or construction",
+   "lat": 39.2049,
+   "lon": -120.1003,
+   "acres": 0.2,
+   "cut_yd3": 1547.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 283,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8416,
+   "lon": -120.0306,
+   "acres": 0.2,
+   "cut_yd3": 496.0,
+   "fill_yd3": 1027.0,
+   "max_cut_ft": 6.6,
+   "max_fill_ft": 11.2
+  },
+  {
+   "site_id": 285,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1096,
+   "lon": -120.1718,
+   "acres": 0.3,
+   "cut_yd3": 1520.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 286,
+   "kind": "Other ground change",
+   "lat": 39.164,
+   "lon": -120.1787,
+   "acres": 0.3,
+   "cut_yd3": 1517.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 289,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8858,
+   "lon": -119.995,
+   "acres": 0.4,
+   "cut_yd3": 1504.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 2.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 293,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9448,
+   "lon": -119.9485,
+   "acres": 0.4,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1475.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.5
+  },
+  {
+   "site_id": 299,
+   "kind": "Possible slide or rockfall",
+   "lat": 38.9163,
+   "lon": -120.1554,
+   "acres": 0.2,
+   "cut_yd3": 1455.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 8.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 300,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8687,
+   "lon": -120.019,
+   "acres": 0.2,
+   "cut_yd3": 1453.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 303,
+   "kind": "Likely grading or construction",
+   "lat": 38.9172,
+   "lon": -119.9785,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1432.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 10.2
+  },
+  {
+   "site_id": 308,
+   "kind": "Likely grading or construction",
+   "lat": 38.9627,
+   "lon": -119.9469,
+   "acres": 0.3,
+   "cut_yd3": 1414.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 309,
+   "kind": "Possible debris flow or gully",
+   "lat": 38.935,
+   "lon": -120.1278,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1414.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 15.7
+  },
+  {
+   "site_id": 313,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.899,
+   "lon": -119.9914,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1393.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 5.6
+  },
+  {
+   "site_id": 314,
+   "kind": "Likely grading or construction",
+   "lat": 38.9723,
+   "lon": -119.9333,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1392.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 12.1
+  },
+  {
+   "site_id": 315,
+   "kind": "Likely grading or construction",
+   "lat": 39.068,
+   "lon": -120.1279,
+   "acres": 0.2,
+   "cut_yd3": 1121.0,
+   "fill_yd3": 264.0,
+   "max_cut_ft": 5.9,
+   "max_fill_ft": 5.1
+  },
+  {
+   "site_id": 317,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.2538,
+   "lon": -119.9231,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1370.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 9.6
+  },
+  {
+   "site_id": 322,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.0996,
+   "lon": -120.2065,
+   "acres": 0.2,
+   "cut_yd3": 177.0,
+   "fill_yd3": 1184.0,
+   "max_cut_ft": 3.5,
+   "max_fill_ft": 6.5
+  },
+  {
+   "site_id": 323,
+   "kind": "Likely grading or construction",
+   "lat": 39.2318,
+   "lon": -119.9335,
+   "acres": 0.2,
+   "cut_yd3": 1358.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 10.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 328,
+   "kind": "Other ground change",
+   "lat": 38.9297,
+   "lon": -120.0995,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1344.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 11.4
+  },
+  {
+   "site_id": 333,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.7865,
+   "lon": -120.0242,
+   "acres": 0.2,
+   "cut_yd3": 1334.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 334,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9325,
+   "lon": -119.9609,
+   "acres": 0.2,
+   "cut_yd3": 1333.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 335,
+   "kind": "Likely grading or construction",
+   "lat": 39.1087,
+   "lon": -120.1986,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1332.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 10.0
+  },
+  {
+   "site_id": 339,
+   "kind": "Likely grading or construction",
+   "lat": 39.0776,
+   "lon": -120.1596,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1327.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 4.3
+  },
+  {
+   "site_id": 340,
+   "kind": "Likely grading or construction",
+   "lat": 39.0848,
+   "lon": -119.9196,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1326.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 11.5
+  },
+  {
+   "site_id": 347,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1103,
+   "lon": -120.1792,
+   "acres": 0.2,
+   "cut_yd3": 1295.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 348,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1673,
+   "lon": -120.1437,
+   "acres": 0.2,
+   "cut_yd3": 586.0,
+   "fill_yd3": 705.0,
+   "max_cut_ft": 12.5,
+   "max_fill_ft": 3.3
+  },
+  {
+   "site_id": 351,
+   "kind": "Likely grading or construction",
+   "lat": 39.2325,
+   "lon": -119.9343,
+   "acres": 0.2,
+   "cut_yd3": 1276.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 360,
+   "kind": "Likely grading or construction",
+   "lat": 38.8387,
+   "lon": -120.0664,
+   "acres": 0.2,
+   "cut_yd3": 1243.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 361,
+   "kind": "Likely grading or construction",
+   "lat": 38.7937,
+   "lon": -120.0011,
+   "acres": 0.2,
+   "cut_yd3": 1233.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 8.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 363,
+   "kind": "Possible slide or rockfall",
+   "lat": 38.8776,
+   "lon": -120.1466,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1230.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 12.0
+  },
+  {
+   "site_id": 369,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.973,
+   "lon": -119.9083,
+   "acres": 0.1,
+   "cut_yd3": 1207.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 8.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 370,
+   "kind": "Likely grading or construction",
+   "lat": 39.092,
+   "lon": -119.9354,
+   "acres": 0.2,
+   "cut_yd3": 1009.0,
+   "fill_yd3": 195.0,
+   "max_cut_ft": 8.9,
+   "max_fill_ft": 4.0
+  },
+  {
+   "site_id": 373,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9032,
+   "lon": -120.0446,
+   "acres": 0.4,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1196.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.6
+  },
+  {
+   "site_id": 378,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.0525,
+   "lon": -120.1207,
+   "acres": 0.3,
+   "cut_yd3": 1177.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 379,
+   "kind": "Likely grading or construction",
+   "lat": 38.9576,
+   "lon": -119.944,
+   "acres": 0.2,
+   "cut_yd3": 1177.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 387,
+   "kind": "Likely grading or construction",
+   "lat": 38.9121,
+   "lon": -119.9952,
+   "acres": 0.2,
+   "cut_yd3": 1146.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 8.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 391,
+   "kind": "Other ground change",
+   "lat": 38.9557,
+   "lon": -120.1055,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1134.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 11.4
+  },
+  {
+   "site_id": 397,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9501,
+   "lon": -120.1069,
+   "acres": 0.1,
+   "cut_yd3": 1123.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 11.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 399,
+   "kind": "Likely grading or construction",
+   "lat": 38.8968,
+   "lon": -120.001,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1120.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 9.9
+  },
+  {
+   "site_id": 401,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9167,
+   "lon": -120.005,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1117.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.4
+  },
+  {
+   "site_id": 405,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9223,
+   "lon": -119.9907,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1112.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 12.8
+  },
+  {
+   "site_id": 409,
+   "kind": "Likely grading or construction",
+   "lat": 39.0035,
+   "lon": -119.9534,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1106.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 10.3
+  },
+  {
+   "site_id": 414,
+   "kind": "Other ground change",
+   "lat": 38.9944,
+   "lon": -120.1099,
+   "acres": 0.1,
+   "cut_yd3": 1093.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 9.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 415,
+   "kind": "Other ground change",
+   "lat": 39.2232,
+   "lon": -120.0053,
+   "acres": 0.1,
+   "cut_yd3": 1092.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 416,
+   "kind": "Possible slide or rockfall",
+   "lat": 38.9078,
+   "lon": -120.1309,
+   "acres": 0.1,
+   "cut_yd3": 473.0,
+   "fill_yd3": 618.0,
+   "max_cut_ft": 8.2,
+   "max_fill_ft": 15.0
+  },
+  {
+   "site_id": 419,
+   "kind": "Likely grading or construction",
+   "lat": 39.1669,
+   "lon": -120.1473,
+   "acres": 0.2,
+   "cut_yd3": 1086.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 420,
+   "kind": "Likely grading or construction",
+   "lat": 38.864,
+   "lon": -120.051,
+   "acres": 0.2,
+   "cut_yd3": 1086.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 425,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.11,
+   "lon": -120.1758,
+   "acres": 0.1,
+   "cut_yd3": 1076.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 430,
+   "kind": "Likely grading or construction",
+   "lat": 39.0345,
+   "lon": -119.9499,
+   "acres": 0.1,
+   "cut_yd3": 1062.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 16.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 432,
+   "kind": "Likely grading or construction",
+   "lat": 39.2235,
+   "lon": -120.0091,
+   "acres": 0.1,
+   "cut_yd3": 1058.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 12.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 436,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1533,
+   "lon": -120.1452,
+   "acres": 0.2,
+   "cut_yd3": 1041.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 437,
+   "kind": "Likely grading or construction",
+   "lat": 39.2425,
+   "lon": -119.9366,
+   "acres": 0.2,
+   "cut_yd3": 796.0,
+   "fill_yd3": 244.0,
+   "max_cut_ft": 7.3,
+   "max_fill_ft": 4.0
+  },
+  {
+   "site_id": 441,
+   "kind": "Likely grading or construction",
+   "lat": 39.1304,
+   "lon": -120.1552,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1035.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.3
+  },
+  {
+   "site_id": 444,
+   "kind": "Likely grading or construction",
+   "lat": 39.2515,
+   "lon": -119.9252,
+   "acres": 0.3,
+   "cut_yd3": 0.0,
+   "fill_yd3": 1034.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.2
+  },
+  {
+   "site_id": 447,
+   "kind": "Likely grading or construction",
+   "lat": 38.9412,
+   "lon": -119.9768,
+   "acres": 0.2,
+   "cut_yd3": 1025.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 449,
+   "kind": "Other ground change",
+   "lat": 38.7924,
+   "lon": -119.9716,
+   "acres": 0.2,
+   "cut_yd3": 1019.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 461,
+   "kind": "Likely grading or construction",
+   "lat": 38.9448,
+   "lon": -119.9763,
+   "acres": 0.1,
+   "cut_yd3": 597.0,
+   "fill_yd3": 393.0,
+   "max_cut_ft": 7.8,
+   "max_fill_ft": 5.6
+  },
+  {
+   "site_id": 463,
+   "kind": "Likely grading or construction",
+   "lat": 39.1441,
+   "lon": -120.176,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 984.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 7.2
+  },
+  {
+   "site_id": 466,
+   "kind": "Likely grading or construction",
+   "lat": 38.8978,
+   "lon": -119.9996,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 979.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 5.1
+  },
+  {
+   "site_id": 469,
+   "kind": "Likely grading or construction",
+   "lat": 38.9475,
+   "lon": -119.9593,
+   "acres": 0.2,
+   "cut_yd3": 587.0,
+   "fill_yd3": 389.0,
+   "max_cut_ft": 4.2,
+   "max_fill_ft": 3.2
+  },
+  {
+   "site_id": 470,
+   "kind": "Likely grading or construction",
+   "lat": 39.2485,
+   "lon": -119.9503,
+   "acres": 0.1,
+   "cut_yd3": 975.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 8.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 471,
+   "kind": "Likely grading or construction",
+   "lat": 39.2183,
+   "lon": -119.9273,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 975.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 6.0
+  },
+  {
+   "site_id": 474,
+   "kind": "Likely grading or construction",
+   "lat": 39.2265,
+   "lon": -120.0058,
+   "acres": 0.2,
+   "cut_yd3": 967.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 477,
+   "kind": "Likely grading or construction",
+   "lat": 39.2608,
+   "lon": -119.9372,
+   "acres": 0.2,
+   "cut_yd3": 749.0,
+   "fill_yd3": 212.0,
+   "max_cut_ft": 5.7,
+   "max_fill_ft": 4.6
+  },
+  {
+   "site_id": 478,
+   "kind": "Other ground change",
+   "lat": 38.8162,
+   "lon": -119.9975,
+   "acres": 0.1,
+   "cut_yd3": 958.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 480,
+   "kind": "Possible debris flow or gully",
+   "lat": 38.7841,
+   "lon": -119.9957,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 950.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 11.0
+  },
+  {
+   "site_id": 484,
+   "kind": "Likely grading or construction",
+   "lat": 39.1066,
+   "lon": -119.9164,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 945.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 4.8
+  },
+  {
+   "site_id": 485,
+   "kind": "Other ground change",
+   "lat": 39.1285,
+   "lon": -120.2126,
+   "acres": 0.1,
+   "cut_yd3": 944.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 10.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 486,
+   "kind": "Likely grading or construction",
+   "lat": 38.9434,
+   "lon": -119.9784,
+   "acres": 0.2,
+   "cut_yd3": 944.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 488,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.2535,
+   "lon": -119.9245,
+   "acres": 0.1,
+   "cut_yd3": 765.0,
+   "fill_yd3": 175.0,
+   "max_cut_ft": 8.0,
+   "max_fill_ft": 2.5
+  },
+  {
+   "site_id": 489,
+   "kind": "Possible slide or rockfall",
+   "lat": 38.8449,
+   "lon": -119.9779,
+   "acres": 0.2,
+   "cut_yd3": 940.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 491,
+   "kind": "Likely grading or construction",
+   "lat": 39.2375,
+   "lon": -120.0213,
+   "acres": 0.2,
+   "cut_yd3": 937.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 493,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1384,
+   "lon": -120.1874,
+   "acres": 0.2,
+   "cut_yd3": 929.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 494,
+   "kind": "Likely grading or construction",
+   "lat": 38.834,
+   "lon": -120.0436,
+   "acres": 0.2,
+   "cut_yd3": 927.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 495,
+   "kind": "Likely grading or construction",
+   "lat": 39.2532,
+   "lon": -119.9237,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 925.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.4
+  },
+  {
+   "site_id": 496,
+   "kind": "Likely grading or construction",
+   "lat": 38.8863,
+   "lon": -119.9936,
+   "acres": 0.3,
+   "cut_yd3": 923.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 2.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 497,
+   "kind": "Likely grading or construction",
+   "lat": 38.9626,
+   "lon": -119.946,
+   "acres": 0.2,
+   "cut_yd3": 923.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 499,
+   "kind": "Likely grading or construction",
+   "lat": 39.1771,
+   "lon": -120.148,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 914.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 8.5
+  },
+  {
+   "site_id": 500,
+   "kind": "Likely grading or construction",
+   "lat": 39.0936,
+   "lon": -120.1658,
+   "acres": 0.2,
+   "cut_yd3": 912.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 502,
+   "kind": "Other ground change",
+   "lat": 39.0782,
+   "lon": -120.1609,
+   "acres": 0.2,
+   "cut_yd3": 908.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 503,
+   "kind": "Other ground change",
+   "lat": 38.7456,
+   "lon": -120.028,
+   "acres": 0.1,
+   "cut_yd3": 904.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 13.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 505,
+   "kind": "Other ground change",
+   "lat": 39.0293,
+   "lon": -120.1616,
+   "acres": 0.2,
+   "cut_yd3": 894.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 507,
+   "kind": "Likely grading or construction",
+   "lat": 38.8647,
+   "lon": -120.0174,
+   "acres": 0.1,
+   "cut_yd3": 891.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 509,
+   "kind": "Likely grading or construction",
+   "lat": 39.0102,
+   "lon": -120.1193,
+   "acres": 0.2,
+   "cut_yd3": 887.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 510,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8949,
+   "lon": -119.9626,
+   "acres": 0.1,
+   "cut_yd3": 886.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 511,
+   "kind": "Likely grading or construction",
+   "lat": 39.0588,
+   "lon": -120.1238,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 886.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 11.0
+  },
+  {
+   "site_id": 519,
+   "kind": "Likely grading or construction",
+   "lat": 39.164,
+   "lon": -120.1451,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 866.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.1
+  },
+  {
+   "site_id": 522,
+   "kind": "Possible slide or rockfall",
+   "lat": 39.0517,
+   "lon": -120.1261,
+   "acres": 0.1,
+   "cut_yd3": 859.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 524,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.7947,
+   "lon": -119.9918,
+   "acres": 0.2,
+   "cut_yd3": 853.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 525,
+   "kind": "Likely grading or construction",
+   "lat": 39.2764,
+   "lon": -119.9431,
+   "acres": 0.2,
+   "cut_yd3": 717.0,
+   "fill_yd3": 135.0,
+   "max_cut_ft": 5.4,
+   "max_fill_ft": 3.7
+  },
+  {
+   "site_id": 528,
+   "kind": "Likely grading or construction",
+   "lat": 39.1061,
+   "lon": -119.915,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 851.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.3
+  },
+  {
+   "site_id": 530,
+   "kind": "Likely grading or construction",
+   "lat": 39.2416,
+   "lon": -119.9202,
+   "acres": 0.2,
+   "cut_yd3": 848.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 533,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.851,
+   "lon": -120.0282,
+   "acres": 0.1,
+   "cut_yd3": 848.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 535,
+   "kind": "Likely grading or construction",
+   "lat": 38.958,
+   "lon": -119.9438,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 847.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 7.4
+  },
+  {
+   "site_id": 537,
+   "kind": "Likely grading or construction",
+   "lat": 39.2136,
+   "lon": -119.9285,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 843.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 6.5
+  },
+  {
+   "site_id": 538,
+   "kind": "Likely grading or construction",
+   "lat": 39.0725,
+   "lon": -120.1445,
+   "acres": 0.2,
+   "cut_yd3": 599.0,
+   "fill_yd3": 242.0,
+   "max_cut_ft": 4.2,
+   "max_fill_ft": 5.2
+  },
+  {
+   "site_id": 548,
+   "kind": "Likely grading or construction",
+   "lat": 39.0487,
+   "lon": -120.1372,
+   "acres": 0.2,
+   "cut_yd3": 824.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 8.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 549,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1083,
+   "lon": -120.1653,
+   "acres": 0.1,
+   "cut_yd3": 821.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 9.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 553,
+   "kind": "Likely grading or construction",
+   "lat": 39.2372,
+   "lon": -119.9408,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 814.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.9
+  },
+  {
+   "site_id": 555,
+   "kind": "Likely grading or construction",
+   "lat": 39.2679,
+   "lon": -119.9378,
+   "acres": 0.1,
+   "cut_yd3": 807.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 558,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9956,
+   "lon": -119.8964,
+   "acres": 0.2,
+   "cut_yd3": 278.0,
+   "fill_yd3": 522.0,
+   "max_cut_ft": 5.4,
+   "max_fill_ft": 3.9
+  },
+  {
+   "site_id": 560,
+   "kind": "Other ground change",
+   "lat": 39.0578,
+   "lon": -120.1543,
+   "acres": 0.2,
+   "cut_yd3": 798.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 564,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9641,
+   "lon": -119.9468,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 793.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 9.8
+  },
+  {
+   "site_id": 569,
+   "kind": "Likely grading or construction",
+   "lat": 38.9367,
+   "lon": -119.9728,
+   "acres": 0.1,
+   "cut_yd3": 780.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 579,
+   "kind": "Likely grading or construction",
+   "lat": 38.8545,
+   "lon": -120.0259,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 768.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.6
+  },
+  {
+   "site_id": 582,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.894,
+   "lon": -119.9969,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 761.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.2
+  },
+  {
+   "site_id": 584,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.1812,
+   "lon": -120.1158,
+   "acres": 0.2,
+   "cut_yd3": 759.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 2.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 585,
+   "kind": "Likely grading or construction",
+   "lat": 38.9178,
+   "lon": -119.9773,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 757.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 5.9
+  },
+  {
+   "site_id": 589,
+   "kind": "Likely grading or construction",
+   "lat": 39.2242,
+   "lon": -120.0054,
+   "acres": 0.1,
+   "cut_yd3": 467.0,
+   "fill_yd3": 277.0,
+   "max_cut_ft": 5.4,
+   "max_fill_ft": 4.7
+  },
+  {
+   "site_id": 591,
+   "kind": "Likely grading or construction",
+   "lat": 39.1803,
+   "lon": -120.1282,
+   "acres": 0.1,
+   "cut_yd3": 742.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 592,
+   "kind": "Likely grading or construction",
+   "lat": 39.2418,
+   "lon": -119.9551,
+   "acres": 0.1,
+   "cut_yd3": 736.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 596,
+   "kind": "Likely grading or construction",
+   "lat": 38.9327,
+   "lon": -120.0023,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 728.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 6.2
+  },
+  {
+   "site_id": 597,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8557,
+   "lon": -119.9476,
+   "acres": 0.2,
+   "cut_yd3": 724.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 601,
+   "kind": "Likely grading or construction",
+   "lat": 38.9685,
+   "lon": -119.945,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 715.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.9
+  },
+  {
+   "site_id": 604,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.0133,
+   "lon": -120.1764,
+   "acres": 0.2,
+   "cut_yd3": 710.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 607,
+   "kind": "Likely grading or construction",
+   "lat": 38.8885,
+   "lon": -119.9933,
+   "acres": 0.2,
+   "cut_yd3": 706.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 2.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 610,
+   "kind": "Likely grading or construction",
+   "lat": 38.9126,
+   "lon": -120.0023,
+   "acres": 0.1,
+   "cut_yd3": 703.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 617,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8745,
+   "lon": -120.1242,
+   "acres": 0.1,
+   "cut_yd3": 699.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 619,
+   "kind": "Other ground change",
+   "lat": 39.1029,
+   "lon": -120.1838,
+   "acres": 0.1,
+   "cut_yd3": 697.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 621,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.0722,
+   "lon": -120.1412,
+   "acres": 0.1,
+   "cut_yd3": 693.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 625,
+   "kind": "Likely grading or construction",
+   "lat": 38.834,
+   "lon": -120.0396,
+   "acres": 0.1,
+   "cut_yd3": 690.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 628,
+   "kind": "Likely grading or construction",
+   "lat": 38.848,
+   "lon": -120.0269,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 685.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.3
+  },
+  {
+   "site_id": 630,
+   "kind": "Likely grading or construction",
+   "lat": 38.9264,
+   "lon": -120.0115,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 683.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.2
+  },
+  {
+   "site_id": 633,
+   "kind": "Other ground change",
+   "lat": 39.1424,
+   "lon": -120.2071,
+   "acres": 0.2,
+   "cut_yd3": 681.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 635,
+   "kind": "Likely grading or construction",
+   "lat": 38.9279,
+   "lon": -120.0049,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 677.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.8
+  },
+  {
+   "site_id": 639,
+   "kind": "Likely grading or construction",
+   "lat": 38.9646,
+   "lon": -119.9473,
+   "acres": 0.2,
+   "cut_yd3": 314.0,
+   "fill_yd3": 356.0,
+   "max_cut_ft": 3.6,
+   "max_fill_ft": 2.3
+  },
+  {
+   "site_id": 640,
+   "kind": "Likely grading or construction",
+   "lat": 38.9396,
+   "lon": -119.9754,
+   "acres": 0.1,
+   "cut_yd3": 662.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 641,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9275,
+   "lon": -120.0159,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 662.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.8
+  },
+  {
+   "site_id": 642,
+   "kind": "Likely grading or construction",
+   "lat": 38.8923,
+   "lon": -120.0337,
+   "acres": 0.1,
+   "cut_yd3": 495.0,
+   "fill_yd3": 167.0,
+   "max_cut_ft": 5.5,
+   "max_fill_ft": 4.9
+  },
+  {
+   "site_id": 646,
+   "kind": "Possible slide or rockfall",
+   "lat": 38.8112,
+   "lon": -120.0041,
+   "acres": 0.1,
+   "cut_yd3": 651.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 648,
+   "kind": "Likely grading or construction",
+   "lat": 38.8797,
+   "lon": -120.0701,
+   "acres": 0.2,
+   "cut_yd3": 645.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 650,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.0008,
+   "lon": -120.1766,
+   "acres": 0.1,
+   "cut_yd3": 641.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 651,
+   "kind": "Likely grading or construction",
+   "lat": 39.2387,
+   "lon": -120.0402,
+   "acres": 0.1,
+   "cut_yd3": 514.0,
+   "fill_yd3": 125.0,
+   "max_cut_ft": 4.9,
+   "max_fill_ft": 3.6
+  },
+  {
+   "site_id": 655,
+   "kind": "Other ground change",
+   "lat": 39.0876,
+   "lon": -119.9291,
+   "acres": 0.1,
+   "cut_yd3": 280.0,
+   "fill_yd3": 353.0,
+   "max_cut_ft": 5.9,
+   "max_fill_ft": 7.2
+  },
+  {
+   "site_id": 658,
+   "kind": "Likely grading or construction",
+   "lat": 39.2707,
+   "lon": -119.9417,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 628.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 6.4
+  },
+  {
+   "site_id": 661,
+   "kind": "Likely grading or construction",
+   "lat": 38.9286,
+   "lon": -119.9673,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 623.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 5.6
+  },
+  {
+   "site_id": 662,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8909,
+   "lon": -120.0362,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 621.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 4.4
+  },
+  {
+   "site_id": 663,
+   "kind": "Likely grading or construction",
+   "lat": 39.1184,
+   "lon": -120.1605,
+   "acres": 0.1,
+   "cut_yd3": 620.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 668,
+   "kind": "Other ground change",
+   "lat": 39.0879,
+   "lon": -120.2134,
+   "acres": 0.1,
+   "cut_yd3": 614.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 670,
+   "kind": "Likely grading or construction",
+   "lat": 39.2266,
+   "lon": -119.9316,
+   "acres": 0.1,
+   "cut_yd3": 614.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 672,
+   "kind": "Likely grading or construction",
+   "lat": 38.9058,
+   "lon": -120.0403,
+   "acres": 0.1,
+   "cut_yd3": 605.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 674,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.013,
+   "lon": -120.1498,
+   "acres": 0.1,
+   "cut_yd3": 605.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 677,
+   "kind": "Likely grading or construction",
+   "lat": 38.9006,
+   "lon": -119.9072,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 602.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.4
+  },
+  {
+   "site_id": 678,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.2534,
+   "lon": -119.9484,
+   "acres": 0.1,
+   "cut_yd3": 601.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 8.2,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 679,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.2599,
+   "lon": -120.0284,
+   "acres": 0.1,
+   "cut_yd3": 600.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 682,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8436,
+   "lon": -120.0242,
+   "acres": 0.1,
+   "cut_yd3": 595.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 683,
+   "kind": "Possible slide or rockfall",
+   "lat": 39.1361,
+   "lon": -120.1813,
+   "acres": 0.1,
+   "cut_yd3": 595.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 684,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8896,
+   "lon": -119.9919,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 595.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 4.2
+  },
+  {
+   "site_id": 685,
+   "kind": "Likely grading or construction",
+   "lat": 38.8876,
+   "lon": -120.0591,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 594.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 5.1
+  },
+  {
+   "site_id": 686,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8573,
+   "lon": -119.9477,
+   "acres": 0.1,
+   "cut_yd3": 594.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 7.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 690,
+   "kind": "Likely grading or construction",
+   "lat": 38.9298,
+   "lon": -120.0718,
+   "acres": 0.2,
+   "cut_yd3": 588.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 3.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 691,
+   "kind": "Likely grading or construction",
+   "lat": 39.1621,
+   "lon": -120.1638,
+   "acres": 0.1,
+   "cut_yd3": 586.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 695,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9731,
+   "lon": -119.9411,
+   "acres": 0.2,
+   "cut_yd3": 580.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 2.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 697,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9664,
+   "lon": -119.9432,
+   "acres": 0.1,
+   "cut_yd3": 578.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 701,
+   "kind": "Likely grading or construction",
+   "lat": 39.2515,
+   "lon": -119.9742,
+   "acres": 0.1,
+   "cut_yd3": 572.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 706,
+   "kind": "Likely grading or construction",
+   "lat": 38.9461,
+   "lon": -120.1012,
+   "acres": 0.1,
+   "cut_yd3": 562.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 6.7,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 707,
+   "kind": "Possible slide or rockfall",
+   "lat": 38.7853,
+   "lon": -120.0223,
+   "acres": 0.1,
+   "cut_yd3": 558.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.5,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 709,
+   "kind": "Likely grading or construction",
+   "lat": 39.0761,
+   "lon": -119.9453,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 556.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.9
+  },
+  {
+   "site_id": 717,
+   "kind": "Likely grading or construction",
+   "lat": 38.963,
+   "lon": -119.9477,
+   "acres": 0.2,
+   "cut_yd3": 360.0,
+   "fill_yd3": 191.0,
+   "max_cut_ft": 2.8,
+   "max_fill_ft": 3.1
+  },
+  {
+   "site_id": 721,
+   "kind": "Likely grading or construction",
+   "lat": 38.9652,
+   "lon": -119.9456,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 546.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.1
+  },
+  {
+   "site_id": 723,
+   "kind": "Likely grading or construction",
+   "lat": 39.1805,
+   "lon": -120.1539,
+   "acres": 0.1,
+   "cut_yd3": 429.0,
+   "fill_yd3": 110.0,
+   "max_cut_ft": 3.6,
+   "max_fill_ft": 2.4
+  },
+  {
+   "site_id": 724,
+   "kind": "Likely grading or construction",
+   "lat": 38.9735,
+   "lon": -119.8946,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 537.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 5.2
+  },
+  {
+   "site_id": 725,
+   "kind": "Likely grading or construction",
+   "lat": 39.2254,
+   "lon": -120.1382,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 535.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.2
+  },
+  {
+   "site_id": 730,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.932,
+   "lon": -120.0832,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 526.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.6
+  },
+  {
+   "site_id": 733,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8819,
+   "lon": -120.0024,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 523.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.3
+  },
+  {
+   "site_id": 735,
+   "kind": "Other ground change",
+   "lat": 39.0353,
+   "lon": -120.1563,
+   "acres": 0.1,
+   "cut_yd3": 522.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 737,
+   "kind": "Likely grading or construction",
+   "lat": 38.971,
+   "lon": -119.9364,
+   "acres": 0.2,
+   "cut_yd3": 517.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 2.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 739,
+   "kind": "Likely grading or construction",
+   "lat": 39.0854,
+   "lon": -119.9453,
+   "acres": 0.1,
+   "cut_yd3": 314.0,
+   "fill_yd3": 201.0,
+   "max_cut_ft": 5.3,
+   "max_fill_ft": 3.6
+  },
+  {
+   "site_id": 742,
+   "kind": "Likely grading or construction",
+   "lat": 38.8534,
+   "lon": -120.0261,
+   "acres": 0.2,
+   "cut_yd3": 0.0,
+   "fill_yd3": 510.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.2
+  },
+  {
+   "site_id": 744,
+   "kind": "Likely grading or construction",
+   "lat": 39.0453,
+   "lon": -120.1188,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 503.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.4
+  },
+  {
+   "site_id": 747,
+   "kind": "Other ground change",
+   "lat": 39.2186,
+   "lon": -120.0881,
+   "acres": 0.1,
+   "cut_yd3": 498.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.0,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 749,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.9102,
+   "lon": -120.0169,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 498.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 5.0
+  },
+  {
+   "site_id": 752,
+   "kind": "Likely grading or construction",
+   "lat": 39.1613,
+   "lon": -120.1499,
+   "acres": 0.1,
+   "cut_yd3": 494.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 3.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 758,
+   "kind": "Likely grading or construction",
+   "lat": 38.9985,
+   "lon": -119.953,
+   "acres": 0.1,
+   "cut_yd3": 478.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.8,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 760,
+   "kind": "Likely grading or construction",
+   "lat": 39.2535,
+   "lon": -119.9496,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 476.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.3
+  },
+  {
+   "site_id": 765,
+   "kind": "Likely grading or construction",
+   "lat": 39.0824,
+   "lon": -119.9377,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 470.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 4.5
+  },
+  {
+   "site_id": 766,
+   "kind": "Likely grading or construction",
+   "lat": 39.107,
+   "lon": -119.9048,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 470.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.7
+  },
+  {
+   "site_id": 767,
+   "kind": "Likely grading or construction",
+   "lat": 38.9274,
+   "lon": -120.0087,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 468.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.7
+  },
+  {
+   "site_id": 769,
+   "kind": "Other ground change",
+   "lat": 38.8555,
+   "lon": -119.9654,
+   "acres": 0.1,
+   "cut_yd3": 465.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 772,
+   "kind": "Likely grading or construction",
+   "lat": 38.926,
+   "lon": -119.9717,
+   "acres": 0.1,
+   "cut_yd3": 456.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 2.9,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 774,
+   "kind": "Stream channel change or restoration",
+   "lat": 39.234,
+   "lon": -120.0155,
+   "acres": 0.1,
+   "cut_yd3": 452.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.3,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 777,
+   "kind": "Likely grading or construction",
+   "lat": 38.9462,
+   "lon": -120.1005,
+   "acres": 0.1,
+   "cut_yd3": 445.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 5.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 779,
+   "kind": "Likely grading or construction",
+   "lat": 38.9211,
+   "lon": -120.0534,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 438.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.3
+  },
+  {
+   "site_id": 782,
+   "kind": "Likely grading or construction",
+   "lat": 39.102,
+   "lon": -120.1629,
+   "acres": 0.1,
+   "cut_yd3": 434.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 787,
+   "kind": "Likely grading or construction",
+   "lat": 38.9329,
+   "lon": -120.0356,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 425.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.1
+  },
+  {
+   "site_id": 788,
+   "kind": "Likely grading or construction",
+   "lat": 39.2537,
+   "lon": -119.9223,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 418.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.8
+  },
+  {
+   "site_id": 790,
+   "kind": "Likely grading or construction",
+   "lat": 38.9592,
+   "lon": -119.9452,
+   "acres": 0.1,
+   "cut_yd3": 411.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 4.1,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 792,
+   "kind": "Likely grading or construction",
+   "lat": 38.966,
+   "lon": -119.9354,
+   "acres": 0.1,
+   "cut_yd3": 408.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 2.6,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 796,
+   "kind": "Likely grading or construction",
+   "lat": 38.9251,
+   "lon": -119.9702,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 395.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 3.2
+  },
+  {
+   "site_id": 799,
+   "kind": "Likely grading or construction",
+   "lat": 38.8759,
+   "lon": -120.0061,
+   "acres": 0.1,
+   "cut_yd3": 387.0,
+   "fill_yd3": 0.0,
+   "max_cut_ft": 3.4,
+   "max_fill_ft": 0.0
+  },
+  {
+   "site_id": 802,
+   "kind": "Stream channel change or restoration",
+   "lat": 38.8965,
+   "lon": -119.993,
+   "acres": 0.1,
+   "cut_yd3": 0.0,
+   "fill_yd3": 373.0,
+   "max_cut_ft": 0.0,
+   "max_fill_ft": 2.5
+  }
+ ]
+}
