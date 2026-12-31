@@ -120,8 +120,9 @@ def _limit(d, z, res, rule):
 
 
 def _rough(z):
-    """How far the ground sits from the average of the 5 by 5 cells around it, as a root mean square over the same cells. A plain slope has none."""
-    z = _filled(z); return np.sqrt(nd.uniform_filter((z - nd.uniform_filter(z, 5)) ** 2, 5))
+    """How far the ground sits from the average of the 5 by 5 cells around it, as a root mean square over the same cells. A plain slope has none.
+    On dead flat ground, such as a pond drawn flat, the moving average can round to just below zero; that is zero, not a blank."""
+    z = _filled(z); return np.sqrt(np.maximum(nd.uniform_filter((z - nd.uniform_filter(z, 5)) ** 2, 5), 0))
 
 
 def _narrow_cuts(old, new, res):

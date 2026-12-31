@@ -176,3 +176,10 @@ def test_flat_ground_does_not_decide_which_part_it_is_in():
     x, y = np.meshgrid(np.arange(8) * 250 + 125.0, 5000 - np.arange(8) * 250 - 125.0); east = x > 1000; rng = np.random.default_rng(3)
     p = np.column_stack([x.ravel(), y.ravel(), np.where(east, 0.75, -0.25).ravel(), np.full(64, 0.3), np.full(64, -0.1), np.full(64, 0.2)]); flat = np.flatnonzero((x.ravel() > 1250) & (y.ravel() > 4400)); p[flat, 2:4] = rng.uniform(-1, 1, (len(flat), 2)); p[flat, 5] = 0.001
     m = change.offset_map(p); assert len(m["parts"]) == 2; dx = m["base"][0] + np.array([m["parts"][k][0] for k in m["part"].ravel()]).reshape(m["part"].shape); assert np.allclose(dx[:, :4], -0.25, atol=0.02) and np.allclose(dx[:, 4:], 0.75, atol=0.02)
+
+
+def test_a_dead_flat_pond_beside_rough_ground_has_no_roughness_and_is_not_blank():
+    """The moving average carries a rounding error out of rough ground, and where the ground has no roughness at all, as on a pond drawn flat, the error can fall below
+    zero. Its square root was blank, and one blank cell made the roughness of the whole place blank, so the place could only be called uncertain or grading."""
+    rng = np.random.default_rng(3); z = np.full((60, 240), 1902.59); z[:, :120] += rng.normal(0, 3, (60, 120))          # float64, as the blocks are read
+    r = change._rough(z); assert np.isfinite(r).all() and r[:, 130:].max() < 1e-3 and r[:, :110].min() > 1
