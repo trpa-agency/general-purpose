@@ -11,6 +11,7 @@ Deliveries (sig, trpa, dri, hydro, report) are listed under `box` in config.yaml
 A script cannot use the browser's sign-in, so it asks for a Box developer token. Once: open https://app.box.com/developers/console, New App,
 User, Create, then on the Configuration tab allow it to write files and save. Each time: press Generate Developer Token on that tab.
 The token lasts an hour. It is typed out of sight, never saved, and never logged. If it runs out the script asks for another and carries on.
+Paste it with a right-click: in the old Windows console Ctrl+V does not paste at a hidden prompt.
 
 It only adds files. A file already in the folder with the same content is skipped, so rerun the same command after any failure. A file with
 the same name and different content is left alone and named at the end, unless --new-version is given; Box then keeps the old one as a version.
@@ -79,6 +80,19 @@ def delivery_files(cfg: dict, name: str) -> tuple:
         if bad:
             problems.append(f"{len(bad)} {why}: {', '.join(p.name for p in bad[:3])}{' and others' if len(bad) > 3 else ''}")
     return files, notes, problems
+
+
+def careful(ask_token):
+    """ask_token, passing on only text that could be a token. The hidden prompt reads one key at a time, so the old Windows console hands it Ctrl+V as a character
+    instead of pasting, and Box answers an empty or garbled token with a bare 400."""
+    def ask(why: str) -> str:
+        for _ in range(3):
+            t = ask_token(why).strip()
+            if re.fullmatch(r"[A-Za-z0-9._~+/=-]+", t):
+                return t
+            why = f"That was {'empty' if not t else 'not a token'}. In this window paste with a right-click, not Ctrl+V. Paste a Box developer token"
+        raise SystemExit("No token was given, so nothing was sent. Press Generate Developer Token again, copy it, then paste with a right-click and press Enter")
+    return ask
 
 
 def call(box: dict, method: str, url: str, ok=(200, 201), again=(), headers=None, **kw):
@@ -191,7 +205,7 @@ def run(cfg: dict, argv, log, ask_token, ask) -> None:
     if a.limit:
         tops = [p for p in files if p.suffix.lower() != ".xml"][:a.limit]; keep = {p.name for p in tops}; files = [p for p in files if p.name in keep or p.name.removesuffix(".xml") in keep]
 
-    box = {"web": requests.Session(), "token": ask_token("Paste a Box developer token"), "ask_token": ask_token}
+    ask_token = careful(ask_token); box = {"web": requests.Session(), "token": ask_token("Paste a Box developer token"), "ask_token": ask_token}
     me = must(call(box, "GET", f"{API}/users/me", params={"fields": "login,max_upload_size"})); where = must(call(box, "GET", f"{API}/folders/{folder}", params={"fields": "name"}))["name"]
     big = [p.name for p in files if stat[p].st_size > (me.get("max_upload_size") or 1e18)]
     if big:

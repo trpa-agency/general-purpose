@@ -139,6 +139,19 @@ def test_the_hour_running_out_asks_for_a_new_token(world):
     assert "first" not in world.caplog.text and "second" not in world.caplog.text          # tokens never reach the log
 
 
+@pytest.mark.parametrize("pasted", ["", "\x16", "fir st"])          # nothing, Ctrl+V taken as a character by the old Windows console, and a broken paste
+def test_a_paste_that_is_not_a_token_is_asked_for_again_before_box_sees_it(world, pasted):
+    asked = []; tokens = iter([pasted, "first"])
+    bu.run(world.cfg, ["sig", "--folder", "42", "--upload"], world.log, ask_token=lambda why: (asked.append(why), next(tokens))[1], ask=lambda q: "y")
+    assert arrived(world) == local(world) and len(asked) == 2 and "right-click" in asked[1] and sum("/users/me" in c for c in world.box["calls"]) == 1
+    assert not pasted or pasted not in asked[1]                         # what was pasted is never shown back
+
+
+def test_three_bad_pastes_stop_with_plain_words(world):
+    with pytest.raises(SystemExit) as e: bu.run(world.cfg, ["sig", "--folder", "42", "--upload"], world.log, ask_token=lambda why: "", ask=lambda q: "y")
+    assert "token" in str(e.value) and world.box["calls"] == []
+
+
 def test_busy_box_is_tried_again(world):
     world.box["trouble"] = [429, 503]; world.box["commit_waits"] = 2; world.go("--upload"); assert arrived(world) == local(world)
 
