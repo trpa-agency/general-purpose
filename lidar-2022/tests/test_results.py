@@ -133,3 +133,26 @@ def test_the_run_that_published_the_logs_still_counts_as_finished(published, mon
     monkeypatch.setattr(s, "shapes", lambda cfg: (land, lake, 26910)); monkeypatch.setattr(s, "LOCAL_LOGS", here, raising=False)
     s.main(["--published", str(pub)]); r = json.loads((pub / "run_records" / "results.json").read_text(encoding="utf-8"))
     assert r["runs"].get("publish", {}).get("end") == "2026-12-30 10:02:00" and "merge" not in r["runs"]
+
+
+CULVERTS = "{} culverts cut in from the 2010 bare earth, and {} acres 2022 does not cover filled from it"
+PATHS = "{} more paths cut through road fills and other dams"
+LINES = "12,345 flow lines, 2,346 miles: order 1 1,407, order 2 938"
+
+
+def test_drainage_counts_add_up_over_the_trial_and_the_full_run():
+    """A block's culverts and cuts are logged by the run that made it, and the full run keeps the blocks a trial made."""
+    trial = log("hydro", "2026-12-31", "2 of 64 watersheds, 661 acres", "culvert blocks: 8 made, 0 already done, 0.3 min", CULVERTS.format(117, 2), "breach blocks: 6 made, 0 already done, 0.2 min", PATHS.format(65),
+                "[2/2] Bliss Creek: 39 flow lines, 4.4 miles, 13 s", "Trial on 2 watersheds; look at them in data. The Basin-wide rasters are written on the full run")
+    full = log("hydro", "2026-12-31", "64 of 64 watersheds, 205,610 acres", "culvert blocks: 340 made, 8 already done, 12.0 min", CULVERTS.format("5,000", "1,300"), "breach blocks: 600 made, 6 already done, 9.0 min", PATHS.format("4,000"),
+               "[3/64] Lake Forest Creek: 41 flow lines, 5.0 miles, 14 s", LINES)
+    assert results.drainage(results.stage_runs(trial + "\n" + full)) == {"watersheds": 64, "acres": 205610, "culverts": 5117, "acres_from_2010": 1302, "paths": 4065, "flow_lines": 12345, "miles": 2346}
+    assert results.drainage(results.stage_runs(trial)) is None
+
+
+def test_drainage_counts_are_left_out_when_a_block_was_made_twice():
+    """Then the logs hold its cuts twice, and no sum of them is the Basin's. A rerun that makes every block again stands on its own."""
+    run = lambda made, done, k: log("hydro", "2026-12-31", "64 of 64 watersheds, 205,610 acres", f"culvert blocks: {made} made, {done} already done, 1.0 min", CULVERTS.format(k, 10), f"breach blocks: {made} made, {done} already done, 1.0 min", PATHS.format(k), LINES)
+    d = results.drainage(results.stage_runs(run(348, 0, 5000) + "\n" + run(100, 248, 900)))
+    assert d["culverts"] is None and d["paths"] is None and d["acres_from_2010"] is None and d["flow_lines"] == 12345 and d["miles"] == 2346
+    assert results.drainage(results.stage_runs(run(348, 0, 5000) + "\n" + run(348, 0, 5100)))["culverts"] == 5100

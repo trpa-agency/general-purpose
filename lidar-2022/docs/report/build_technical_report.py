@@ -387,7 +387,10 @@ def drainage():
              "**Trace the water.** What is left is filled. Flow direction, flow accumulation, and stream order follow. A flow line starts where 5 acres drain to one path."])
     h2("Results")
     if f:
-        miles = sum(x["miles"] for x in f); p(f"The Basin has {n(miles)} miles of flow lines. They include ditches and swales, so this is not a count of stream miles.")
+        miles = sum(x["miles"] for x in f); d = R.get("drainage") or {}; has = lambda *keys: all(d.get(k) is not None for k in keys)
+        p((f"The Basin has {n(d['flow_lines'])} flow lines that total {n(miles)} miles." if has("flow_lines") else f"The Basin has {n(miles)} miles of flow lines.") + " They include ditches and swales, so this is not a count of stream miles."
+          + (f" The run reused {n(d['culverts'])} culverts and other openings from the 2010 surface and cut {n(d['paths'])} more paths through road fills and other blockages." if has("culverts", "paths") else "")
+          + (f" Where 2022 has no ground, {n(d['acres_from_2010'])} acres were filled from the 2010 surface." if has("acres_from_2010") else ""))
         table([["Stream order", "Miles", "Share"], *[[str(int(x["stream_order"])), n(x["miles"]), share(100 * x["miles"] / miles)] for x in f]], [3600, 2700, 3060], "Flow lines by stream order")
     else:
         p("This step has not been run for the whole Basin. It was tested on Wood Creek in Incline Village, where it reused about 330 culverts and other blockages from the 2010 surface, cut 270 more paths, and mapped about 21 miles of flow lines.")
@@ -630,8 +633,9 @@ foreach ($stage in "change","hydro","publish") {
 & $py scripts\write_metadata.py
 & $py scripts\summarize_results.py
 """)
-    p(r"To update the reports, copy results.json from run_records into docs\report and run these two lines. The technical report updates from it. Most of the methods and results report is written by hand, so check its numbers.")
+    p(r"To update the reports, copy results.json from run_records into docs\report and run these three lines. The first redraws the cover and height maps and the height chart from the products. Both reports take their Basin figures from results.json. The descriptions of single sites and test areas are written by hand, so check those.")
     code(r"""
+& $py docs\report\draw_figures.py
 & $py docs\report\build_technical_report.py
 & $py docs\report\build_report.py
 """)

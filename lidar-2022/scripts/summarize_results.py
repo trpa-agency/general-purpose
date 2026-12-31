@@ -39,7 +39,7 @@ def main(argv=None):
         raise SystemExit(f"No run logs in {pub / 'run_records' / 'logs'}. Run publish first.")
     whole = lambda p: q if (q := LOCAL_LOGS / p.name).exists() and q.stat().st_size > p.stat().st_size else p
     runs = results.stage_runs("\n".join(whole(p).read_text(encoding="utf-8", errors="replace") for p in logs)); new = results.latest(runs); veg = pub / "vegetation" / "vegetation_summary.csv"; gdb = pub / "ground_change" / cfg["ground_change"]["geodatabase"]
-    out = {"made": f"{datetime.now():%Y-%m-%d %H:%M}", "runs": {k: {x: r[x] for x in ("start", "end", "minutes")} for k, r in new.items()}, "tiles": results.tiles(runs), "rasters": results.rasters(new), "gap_sizes": results.gap_sizes(new),
+    out = {"made": f"{datetime.now():%Y-%m-%d %H:%M}", "runs": {k: {x: r[x] for x in ("start", "end", "minutes")} for k, r in new.items()}, "tiles": results.tiles(runs), "rasters": results.rasters(new), "gap_sizes": results.gap_sizes(new), "drainage": results.drainage(runs),
            "trees": pd.read_csv(veg).set_index("measure")["value"].to_dict() if veg.exists() else None,
            **{k: json.loads(pd.read_csv(pub / f).to_json(orient="records")) if (pub / f).exists() else None for k, f in TABLES.items()}, "basin": results.basin(pub, *shapes(cfg)), "packages": results.packages(new),
            "files": results.inventory(pub, list(load_config("metadata.yaml")["folders"])), "places": results.places(gdb, cfg["ground_change"]["name"]) if gdb.exists() else None}

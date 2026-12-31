@@ -81,6 +81,32 @@ def gap_sizes(run: dict) -> list:
     return [{"from": _num(g[1]), "to": None if g[2] == "inf" else _num(g[2]), "gaps": int(_num(g[4])), "acres": int(_num(g[5]))} for g in rows if g]
 
 
+def drainage(runs: list):
+    """Basin-wide drainage numbers from the hydro logs, or None before a full run has finished. A block's culverts and cuts are logged only by the run that made it, and a later run keeps
+    the blocks a trial or a stopped run made. So those counts are added back through the runs until every block of the last full run is accounted for, and are None when the logs do not
+    account for each block exactly once."""
+    mine = [r for r in runs if r["stage"] == "hydro"]; last = max((i for i, r in enumerate(mine) if r["end"] and not r["trial"]), default=None)
+    if last is None:
+        return None
+    find = lambda r, pattern: next((g for x in r["lines"] if (g := re.match(pattern, x))), None)
+
+    def added(blocks, pattern, k):
+        need, got, total = None, 0, [0.0] * k
+        for r in reversed(mine[: last + 1]):
+            b, c = find(r, rf"{blocks}: {_N} made, {_N} already done"), find(r, pattern)
+            if not (b and c):
+                if need is None:
+                    break
+                continue
+            need = _num(b[1]) + _num(b[2]) if need is None else need; got += _num(b[1]); total = [t + _num(c[i + 1] or "0") for i, t in enumerate(total)]
+            if got >= need:
+                break
+        return [int(round(t)) for t in total] if need is not None and got == need else [None] * k
+    (culverts, old), (paths,) = added("culvert blocks", rf"{_N} culverts cut in from the 2010 bare earth(?:, and {_N} acres 2022 does not cover filled from it)?", 2), added("breach blocks", rf"{_N} more paths cut", 1)
+    sheds, lines = find(mine[last], rf"{_N} of {_N} watersheds, {_N} acres"), find(mine[last], rf"{_N} flow lines, {_N} miles:"); whole = lambda g, i: int(_num(g[i])) if g else None
+    return {"watersheds": whole(sheds, 1), "acres": whole(sheds, 3), "culverts": culverts, "acres_from_2010": old, "paths": paths, "flow_lines": whole(lines, 1), "miles": whole(lines, 2)}
+
+
 def classes(v: np.ndarray, cell_m2: float, edges: list) -> list:
     """Acres and percent in each class. A value on an edge goes to the class above it."""
     out = []

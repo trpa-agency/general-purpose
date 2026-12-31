@@ -182,7 +182,7 @@ After every `publish`, including the one after `change` and `hydro`:
 & $py scripts\summarize_results.py
 ```
 
-It reads the products on F: and writes `run_records\results.json` beside them. It changes no product. On the workstation, copy that file over `docs\report\results.json`, then run `build_technical_report.py` and `build_report.py` in `docs\report`. The technical report and the counts in the executive summary update from it. The rest of the main report is written by hand, so check its numbers against the technical report.
+It reads the products on F: and writes `run_records\results.json` beside them. It changes no product. On the workstation, copy that file over `docs\report\results.json`, then run `draw_figures.py`, `build_technical_report.py`, and `build_report.py` in `docs\report`. The first redraws the cover and height maps and the height chart from the products on F:. Both reports take their Basin figures from `results.json`, including the drainage counts once `hydro` has run for the Basin. The descriptions of single sites and test areas in the main report are written by hand, so check those against the layers.
 
 ## 7. Load the 1 m rasters to sde_imagery
 

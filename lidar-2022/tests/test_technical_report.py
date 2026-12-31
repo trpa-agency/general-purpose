@@ -139,3 +139,11 @@ def test_the_roof_check_is_reported_once_the_last_run_is_in(tmp_path):
     got = text(later(), tmp_path); assert "80 to 86 percent" in got and "rims of some large" in got
     before = copy.deepcopy(RESULTS); before["runs"]["tiles"] = {"start": "2026-12-29 09:00:00", "end": "2026-12-29 15:00:00", "minutes": 360.0}
     assert "80 to 86 percent" not in text(before, tmp_path)
+
+
+def test_basin_drainage_reports_its_culverts_and_cuts_when_the_logs_give_them(tmp_path):
+    r = later(flow_lines=[{"stream_order": 1, "miles": 4321.5}, {"stream_order": 2, "miles": 1000.0}]); r["runs"]["hydro"] = {"start": "2026-12-31 01:00:00", "end": "2026-12-31 05:00:00", "minutes": 240.0}
+    r["drainage"] = {"watersheds": 64, "acres": 205610, "culverts": 5117, "acres_from_2010": 1302, "paths": 4065, "flow_lines": 12345, "miles": 5322}; got = text(r, tmp_path)
+    assert "5,117 culverts" in got and "4,065 more paths" in got and "1,302 acres" in got and "12,345 flow lines" in got
+    r["drainage"] = {**r["drainage"], "culverts": None, "paths": None, "acres_from_2010": None}; got = next(x for x in text(r, tmp_path).split("\n") if "The Basin has" in x)
+    assert "5,322 miles" in got and "None" not in got and "more paths" not in got and "filled from" not in got

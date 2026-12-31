@@ -102,6 +102,8 @@ def content(results=None):
     R = results or json.loads((HERE / "results.json").read_text(encoding="utf-8")); b, t, g = R["basin"], R["trees"], R["ground_change"]; n = lambda v: f"{v:,.0f}"; near = lambda v, to: f"{round(v, to):,.0f}"
     covered = 100 * b["data_acres"] / b["land_acres"]; tall = sum(h["pct"] for h in b["height"] if h["from"] >= 20); on_roof = near(t["trees_on_buildings"], -3); feet = lambda m: f"{m:.1f} meters ({m * 3.28084:.0f} feet)"
     kind = lambda word: next(k for k in g if word in k["kind"]); review = [k for k in g if not k["kind"].startswith(("Uncertain", "Likely snow"))]; to_review = n(sum(k["sites"] for k in review)); moved = lambda k: k["cut_yd3"] + k["fill_yd3"]
+    flow, dr = R["flow_lines"], R.get("drainage") or {}; flow_miles = sum(x["miles"] for x in flow) if flow else 0; ran = lambda *stages: all(s in R["runs"] for s in stages)
+    size = lambda key, typed: f"{R['rasters'][key]['gb']:.1f} GB" if R["rasters"].get(key, {}).get("gb") else typed; has = lambda *keys: all(dr.get(k) is not None for k in keys)
     grading = [moved(x) for x in R["places"] if "grading" in x["kind"]]; classes = lambda rows, names: [[name, n(c["acres"]), f"{c['pct']:.1f}%"] for name, c in zip(names, rows)]
     image("logo.png", 1.5, "Tahoe Regional Planning Agency logo", jc="left", keep=False)
     p("Lake Tahoe Basin 2022 LiDAR", "Title")
@@ -118,7 +120,8 @@ def content(results=None):
         f"**The first Basin-wide tree map has about {t['trees'] / 1e6:.1f} million treetops.** They are 5 meters or taller. Openings of at least 0.1 acre cover about {near(t['gap_acres'], -2)} acres, much of it naturally open.",
         f"**Roofs have been taken out of the canopy.** USGS did not mark buildings, so TRPA found roofs in the points and removed them. In one South Lake Tahoe tile, average canopy cover fell from 48 to 37 percent. Across the Basin, treetops on mapped buildings fell from about 228,000 to about {on_roof}.",
         f"**Ground moved in several hundred places between 2010 and 2022.** A first comparison found {n(kind('grading')['sites'])} places that are likely grading or construction, {n(kind('Stream')['sites'])} where a stream channel changed, and {n(kind('slide')['sites'] + kind('debris')['sites'])} possible slides, rockfalls, or debris flows. These are leads for staff to review.",
-        "**Water can now be traced across the ground surface.** TRPA opened culverts and other blockages in a copy of the ground surface and tested it on Wood Creek in Incline Village, where the mapped flow follows the creek to the lake. Flow direction, flow accumulation, and flow lines for the whole Basin come next.",
+        (f"**Water can now be traced across the ground surface.** TRPA opened culverts and other blockages in a copy of the ground surface, then mapped about {near(flow_miles, -2)} miles of flow lines across the Basin. The lines include ditches and swales, and the culverts still need checking against TRPA's records." if flow else
+         "**Water can now be traced across the ground surface.** TRPA opened culverts and other blockages in a copy of the ground surface and tested it on Wood Creek in Incline Village, where the mapped flow follows the creek to the lake. Flow direction, flow accumulation, and flow lines for the whole Basin come next."),
         "**Wildfire modeling has its own package.** A set of 30-meter layers was made from the same points for one project. Appendix D covers it, and explains why canopy base height should not be used.",
         "**No layer has been checked against field plots.** Cover and height are direct measurements from a high-density survey. Field comparison is still the most important next step.",
     ])
@@ -155,19 +158,19 @@ def content(results=None):
     h2("One-meter rasters")
     p("These 12 rasters share one grid: 1-meter cells in NAD83 UTM zone 10 North, with elevations and heights in meters. File names start with lidar2022, then the name in the table. The last three are in the hydro folder and the rest are in basin_1m. Figure 2 shows each one at the same place.")
     table([["Layer", "File", "What each cell holds", "Good for", "Size"],
-           ["Ground surface", "dtm_1m", "Average ground elevation (NAVD88)", "Heights above ground. For other terrain work, use the bare earth raster already in SDE", "2.1 GB"],
-           ["Top surface", "dsm_1m", "Highest elevation hit, including trees and buildings", "Views, shading, and roof elevations", "2.6 GB"],
-           ["Hillshade", "hillshade_1m", "Shaded relief of the ground, 0 to 255", "Map backgrounds, not measurement", "0.7 GB"],
-           ["Slope, percent", "slope_pct_1m", "Steepness of the ground; 100 percent is 45 degrees", "TRPA's slope classes and comparison with the 2010 slope", "4.0 GB"],
-           ["Slope, degrees", "slope_1m", "The same slope in degrees", "Tools and models that expect degrees", "3.9 GB"],
-           ["Canopy height", "chm_1m", "Height of the tallest vegetation above ground", "Single trees, stands, and openings", "4.4 GB"],
-           ["Canopy cover above 2 meters", "cover_1m", "Percent of first returns above 2 meters", "Crowns and openings, including tall shrubs", "0.9 GB"],
-           ["Canopy cover above 5 meters", "cover5m_1m", "Percent of first returns above 5 meters", "Tree cover with most shrubs left out", "0.8 GB"],
-           ["Understory share", "midcanopy_1m", "Returns from 2 to 8 meters, as a percent of returns above 0.5 meters", "Patterns of ladder fuel and young trees", "0.9 GB"],
-           ["Hydro-enforced ground", "dtm_hydro_1m", "Ground elevation, with roads opened where water passes under", "Drainage work only", "1.4 GB*"],
-           ["Flow direction", "flowdir_1m", "Which of eight neighbors the cell drains to", "Watershed and flow path tools in ArcGIS", "0.2 GB*"],
-           ["Flow accumulation", "flowacc_1m", "Cells that drain through this one; divide by 4,047 for acres", "Drainage area at a crossing, ditch, or outlet", "1.1 GB*"]],
-          [1600, 1460, 2900, 2500, 900], "Table 3. The 12 one-meter rasters. An asterisk marks a size estimated from the test watershed")
+           ["Ground surface", "dtm_1m", "Average ground elevation (NAVD88)", "Heights above ground. For other terrain work, use the bare earth raster already in SDE", size("basin_1m/dtm_1m", "2.1 GB")],
+           ["Top surface", "dsm_1m", "Highest elevation hit, including trees and buildings", "Views, shading, and roof elevations", size("basin_1m/dsm_1m", "2.6 GB")],
+           ["Hillshade", "hillshade_1m", "Shaded relief of the ground, 0 to 255", "Map backgrounds, not measurement", size("basin_1m/hillshade_1m", "0.7 GB")],
+           ["Slope, percent", "slope_pct_1m", "Steepness of the ground; 100 percent is 45 degrees", "TRPA's slope classes and comparison with the 2010 slope", size("basin_1m/slope_pct_1m", "4.0 GB")],
+           ["Slope, degrees", "slope_1m", "The same slope in degrees", "Tools and models that expect degrees", size("basin_1m/slope_1m", "3.9 GB")],
+           ["Canopy height", "chm_1m", "Height of the tallest vegetation above ground", "Single trees, stands, and openings", size("basin_1m/chm_1m", "4.4 GB")],
+           ["Canopy cover above 2 meters", "cover_1m", "Percent of first returns above 2 meters", "Crowns and openings, including tall shrubs", size("basin_1m/cover_1m", "0.9 GB")],
+           ["Canopy cover above 5 meters", "cover5m_1m", "Percent of first returns above 5 meters", "Tree cover with most shrubs left out", size("basin_1m/cover5m_1m", "0.8 GB")],
+           ["Understory share", "midcanopy_1m", "Returns from 2 to 8 meters, as a percent of returns above 0.5 meters", "Patterns of ladder fuel and young trees", size("basin_1m/midcanopy_1m", "0.9 GB")],
+           ["Hydro-enforced ground", "dtm_hydro_1m", "Ground elevation, with roads opened where water passes under", "Drainage work only", size("hydro/dtm_hydro_1m", "1.4 GB*")],
+           ["Flow direction", "flowdir_1m", "Which of eight neighbors the cell drains to", "Watershed and flow path tools in ArcGIS", size("hydro/flowdir_1m", "0.2 GB*")],
+           ["Flow accumulation", "flowacc_1m", "Cells that drain through this one; divide by 4,047 for acres", "Drainage area at a crossing, ditch, or outlet", size("hydro/flowacc_1m", "1.1 GB*")]],
+          [1600, 1460, 2900, 2500, 900], "Table 3. The 12 one-meter rasters." + ("" if all(R["rasters"].get(f"hydro/{k}", {}).get("gb") for k in ("dtm_hydro_1m", "flowdir_1m", "flowacc_1m")) else " An asterisk marks a size estimated from the test watershed"))
     image("f_one_meter.png", 6.3, "Eleven views of the same 300-meter square with a creek, a winding road, and forest: ground, top surface, hillshade, slope, canopy height, two versions of canopy cover, understory share, hydro-enforced ground, flow direction, and flow accumulation", "Figure 2. The 1-meter rasters at one place in the Wood Creek watershed.")
     p("**Why 1 meter.** The limit is ground points under trees. On three test tiles, 28 to 41 percent of half-meter cells had no ground point, so much of a half-meter surface would be filled in. At 1 meter, 5 to 15 percent had none. Cover also needs several returns in a cell. Three or more first returns landed in 57 to 84 percent of half-meter cells and in 98 to 99 percent of 1-meter cells. Files would be up to four times larger.")
     p("Half-meter surfaces are used where they help. Treetops and roofs come from them, because more pulses reach the top of the canopy than the ground. A half-meter canopy height or top surface could be made for a town center or project site.")
@@ -293,12 +296,19 @@ def content(results=None):
         "**Stateline (38.9624, -119.9373).** About 44,000 cubic yards lost where the event center was built, and 40,000 gained on the golf course next to US 50. The Tahoe Daily Tribune reported in June 2021 that more than 50,000 cubic yards were being excavated, with soil going to the golf course and to a second project. The match is a useful check on the method.",
     ])
     p("**Streams.** On the Upper Truckee River beside the airport, the old straight channel was filled and the river now follows a winding one. The dam at the former Incline Lake also shows as removed, with a cut 22 feet deep.")
-    p("**Slides and debris flows.** The survey found few, and all are small. Looking at each one by eye, four are convincing: a rock deposit near Luther Pass (38.8068, -119.9783), a bluff on the west shore that stepped back about 30 feet (39.0517, -120.1261), a gully that got deeper in the southeast (38.8564, -119.9516), and a stream bank failure on the west side (39.1361, -120.1813). The other 10 may be errors in the 2010 surface. Slides older than 2010 would need a different method, because they do not show as change.")
+    p(f"**Slides and debris flows.** The survey found few, and all are small. Looking at each one by eye, four are convincing: a rock deposit near Luther Pass (38.8068, -119.9783), a bluff on the west shore that stepped back about 30 feet (39.0517, -120.1261), a gully that got deeper in the southeast (38.8564, -119.9516), and a stream bank failure on the west side (39.1361, -120.1813). The other {n(kind('slide')['sites'] + kind('debris')['sites'] - 4)} may be errors in the 2010 surface. Slides older than 2010 would need a different method, because they do not show as change.")
     image("f_change_map.png", 4.2, "Map of the Lake Tahoe Basin with places where the ground changed. Grading clusters around Stateline, South Lake Tahoe, Meyers, Incline Village, Kings Beach, and Tahoe City. Slides and debris flows are few and mostly in the southwest and south", "Figure 6. Places where the ground changed between 2010 and 2022. Larger symbols mean more soil. Snow, uncertain, and other places are not shown.")
     image("f_change_sites.png", 5.0, "Five rows of ground surfaces from 2010 and 2022 with a map of the change: a large graded site, an excavation, a filled river channel, a bluff failure, and a rock deposit", "Figure 7. Examples of ground change. Red is lower and blue is higher in 2022. Gray has no data or is a building. Outlines are the mapped places.")
 
-    h2("Drainage, test area")
-    p("The drainage steps were tested on the Wood Creek watershed in Incline Village. The test opened about 330 culverts and other blockages taken from the 2010 surface and cut 270 more paths. It mapped about 21 miles of flow lines. In an earlier version, the creek left its channel above SR 28 because fill blocked a short stretch. With that fixed, the mapped flow follows the creek under the highway to the lake.")
+    if flow:
+        first = sum(x["miles"] for x in flow if int(x["stream_order"]) == 1); h2("Drainage")
+        p(f"The Basin-wide run mapped {n(flow_miles)} miles of flow lines in {dr.get('watersheds') or 64} watersheds. About {100 * first / flow_miles:.0f} percent is first order, the smallest paths. The lines include ditches and swales, so this is not a count of stream miles."
+          + (f" The run reused {n(dr['culverts'])} culverts and other openings from the 2010 surface and cut {n(dr['paths'])} more paths through road fills and other blockages." if has("culverts", "paths") else "")
+          + (f" Where 2022 has no ground, {n(dr['acres_from_2010'])} acres were filled from the 2010 surface." if has("acres_from_2010") else ""))
+        p("The steps were first tested on the Wood Creek watershed in Incline Village. In an earlier version, the creek left its channel above SR 28 because fill blocked a short stretch. With that fixed, the mapped flow follows the creek under the highway to the lake. The Basin-wide lines have not yet been compared with culvert and storm drain records.")
+    else:
+        h2("Drainage, test area")
+        p("The drainage steps were tested on the Wood Creek watershed in Incline Village. The test opened about 330 culverts and other blockages taken from the 2010 surface and cut 270 more paths. It mapped about 21 miles of flow lines. In an earlier version, the creek left its channel above SR 28 because fill blocked a short stretch. With that fixed, the mapped flow follows the creek under the highway to the lake.")
     image("f_flow.png", 6.3, "Two maps of flow lines on shaded ground. Left, the Wood Creek watershed from its headwaters to the lake. Right, the creek crossing SR 28 in its own channel, with smaller flow lines along streets", "Figure 8. Flow lines in the Wood Creek watershed, Incline Village. Wider lines drain more land. Many small lines in the neighborhood follow streets and ditches.")
 
     h2("Buildings and impervious surface, test area")
@@ -323,7 +333,7 @@ def content(results=None):
 
     h2("Finish this project")
     bullets([
-        "Run the ground change and drainage steps on the server. The ground change results here came from a full run on a workstation, and drainage has been run on one watershed.",
+        *([] if ran("change", "hydro") else ["Run the ground change and drainage steps on the server. The ground change results here came from a full run on a workstation, and drainage has been run on one watershed."]),
         f"Review the {to_review} ground change places with a geologist and with permit staff, largest first.",
         "Compare the flow lines with TRPA's culvert and storm drain records.",
         "Compare cover, height, and treetops with field plots measured between about 2020 and 2024.",
