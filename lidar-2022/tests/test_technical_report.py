@@ -133,3 +133,9 @@ def test_the_issues_that_matter_most_have_the_right_numbers(now):
     at = {k[0]: i + 1 for i, k in enumerate(tr.ISSUES)}; line = re.search(r"The ones that matter most: (.+)", now)[1]
     for words, key in (("no field check", "field"), ("canopy base height", "cbh"), ("tree counts", "tops"), ("east edges", "gap")):
         assert f"{words} ({at[key]})" in line, words
+
+
+def test_the_roof_check_is_reported_once_the_last_run_is_in(tmp_path):
+    got = text(later(), tmp_path); assert "80 to 86 percent" in got and "rims of some large" in got
+    before = copy.deepcopy(RESULTS); before["runs"]["tiles"] = {"start": "2026-12-29 09:00:00", "end": "2026-12-29 15:00:00", "minutes": 360.0}
+    assert "80 to 86 percent" not in text(before, tmp_path)

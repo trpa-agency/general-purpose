@@ -73,6 +73,11 @@ def image(name, inches, alt, caption=None, jc="center", keep=True):
         p(caption, "Caption")
 
 
+def date(s):
+    """A day the TRPA way, from text that starts with year-month-day: Dec. 30, 2026."""
+    y, m, d = map(int, s[:10].split("-")); return f"{['Jan.', 'Feb.', 'March', 'April', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'][m - 1]} {d}, {y}"
+
+
 def executive_summary(results):
     """One page for leadership: what the work is for, what it cost, and what is not settled. Costs and dates are from LT Info, project 04.01.02.0005 and indicator 123."""
     b, g = results["basin"], results["ground_change"]; count = lambda word: sum(k["sites"] for k in g if word in k["kind"]); review = sum(k["sites"] for k in g if not k["kind"].startswith(("Uncertain", "Likely snow")))
@@ -93,22 +98,26 @@ def executive_summary(results):
     p(f"Next, TRPA should agree with the Forest Service on one baseline for both agencies, and have permit and restoration staff review the {review:,} places where the ground changed, largest first.")
 
 
-def content():
+def content(results=None):
+    R = results or json.loads((HERE / "results.json").read_text(encoding="utf-8")); b, t, g = R["basin"], R["trees"], R["ground_change"]; n = lambda v: f"{v:,.0f}"; near = lambda v, to: f"{round(v, to):,.0f}"
+    covered = 100 * b["data_acres"] / b["land_acres"]; tall = sum(h["pct"] for h in b["height"] if h["from"] >= 20); on_roof = near(t["trees_on_buildings"], -3); feet = lambda m: f"{m:.1f} meters ({m * 3.28084:.0f} feet)"
+    kind = lambda word: next(k for k in g if word in k["kind"]); review = [k for k in g if not k["kind"].startswith(("Uncertain", "Likely snow"))]; to_review = n(sum(k["sites"] for k in review)); moved = lambda k: k["cut_yd3"] + k["fill_yd3"]
+    grading = [moved(x) for x in R["places"] if "grading" in x["kind"]]; classes = lambda rows, names: [[name, n(c["acres"]), f"{c['pct']:.1f}%"] for name, c in zip(names, rows)]
     image("logo.png", 1.5, "Tahoe Regional Planning Agency logo", jc="left", keep=False)
     p("Lake Tahoe Basin 2022 LiDAR", "Title")
     p("Methods and results for forest structure, terrain, ground change, and hydrology", "Subtitle")
-    p("Tahoe Regional Planning Agency. Draft for review, Dec. 30, 2026.", "Byline")
+    p(f"Tahoe Regional Planning Agency. Draft for review, {date(R['made'])}.", "Byline")
 
-    executive_summary(json.loads((HERE / "results.json").read_text(encoding="utf-8")))
+    executive_summary(R)
 
     p("Key findings", "Heading1", "<w:pageBreakBefore/>")
     p("TRPA turned the 2022 U.S. Geological Survey (USGS) airborne LiDAR into a set of map layers for the Lake Tahoe Basin. The core is 12 rasters with 1-meter cells: ground and top surfaces, slope, shading, canopy height and cover, and water flow. Coarser layers, mapped trees, and a comparison with TRPA's 2010 LiDAR build on the same points.")
     bullets([
-        "**Coverage is nearly complete.** The data cover 96.8 percent of the land inside the TRPA boundary, or about 198,400 acres. Most of the gap is along the northeast and east edges, which are not in the USGS delivery for the Basin.",
-        "**Half of the land with data has canopy cover above about 43 percent.** Where cover is at least 10 percent, 71 percent of the area has a canopy height of 20 meters (66 feet) or more.",
-        "**The first Basin-wide tree map has about 11 million treetops.** They are 5 meters or taller. Openings of at least 0.1 acre cover about 30,700 acres, much of it naturally open.",
-        "**Roofs have been taken out of the canopy.** USGS did not mark buildings, so TRPA found roofs in the points and removed them. In one South Lake Tahoe tile, average canopy cover fell from 48 to 37 percent.",
-        "**Ground moved in several hundred places between 2010 and 2022.** A first comparison found 187 places that are likely grading or construction, 71 where a stream channel changed, and 14 possible slides, rockfalls, or debris flows. These are leads for staff to review.",
+        f"**Coverage is nearly complete.** The data cover {covered:.1f} percent of the land inside the TRPA boundary, or about {near(b['data_acres'], -2)} acres. Most of the gap is along the northeast and east edges, which are not in the USGS delivery for the Basin.",
+        f"**Half of the land with data has canopy cover above about {b['cover_median']:.0f} percent.** Where cover is at least 10 percent, {tall:.0f} percent of the area has a canopy height of 20 meters (66 feet) or more.",
+        f"**The first Basin-wide tree map has about {t['trees'] / 1e6:.1f} million treetops.** They are 5 meters or taller. Openings of at least 0.1 acre cover about {near(t['gap_acres'], -2)} acres, much of it naturally open.",
+        f"**Roofs have been taken out of the canopy.** USGS did not mark buildings, so TRPA found roofs in the points and removed them. In one South Lake Tahoe tile, average canopy cover fell from 48 to 37 percent. Across the Basin, treetops on mapped buildings fell from about 228,000 to about {on_roof}.",
+        f"**Ground moved in several hundred places between 2010 and 2022.** A first comparison found {n(kind('grading')['sites'])} places that are likely grading or construction, {n(kind('Stream')['sites'])} where a stream channel changed, and {n(kind('slide')['sites'] + kind('debris')['sites'])} possible slides, rockfalls, or debris flows. These are leads for staff to review.",
         "**Water can now be traced across the ground surface.** TRPA opened culverts and other blockages in a copy of the ground surface and tested it on Wood Creek in Incline Village, where the mapped flow follows the creek to the lake. Flow direction, flow accumulation, and flow lines for the whole Basin come next.",
         "**Wildfire modeling has its own package.** A set of 30-meter layers was made from the same points for one project. Appendix D covers it, and explains why canopy base height should not be used.",
         "**No layer has been checked against field plots.** Cover and height are direct measurements from a high-density survey. Field comparison is still the most important next step.",
@@ -134,9 +143,9 @@ def content():
 
     h2("What this report covers")
     table([["Topic", "What was made", "Where it stands"],
-           ["Terrain", "Ground and top surfaces, slope, and hillshade at 1 meter; slope position, heat load, and aspect at 10 meters", "Basin-wide. A last update trims false ground at the survey edge"],
-           ["Forest structure", "Canopy height, canopy cover, and understory share at 1 and 30 meters", "Basin-wide. A last update removes roofs"],
-           ["Trees and canopy gaps", "Treetops, crowns, and openings as features", "First Basin-wide run is done. Not compared with field trees"],
+           ["Terrain", "Ground and top surfaces, slope, and hillshade at 1 meter; slope position, heat load, and aspect at 10 meters", "Basin-wide. False ground at the survey edge has been trimmed"],
+           ["Forest structure", "Canopy height, canopy cover, and understory share at 1 and 30 meters", "Basin-wide, with roofs removed"],
+           ["Trees and canopy gaps", "Treetops, crowns, and openings as features", "Basin-wide, with roofs removed. Not compared with field trees"],
            ["Ground change", "Elevation change from 2010 to 2022, and places where earth moved", "Basin-wide. Places need staff review"],
            ["Hydrology", "Hydro-enforced ground, flow direction, flow accumulation, and flow lines", "Tested on one watershed. The Basin-wide run is next"],
            ["Buildings and impervious surface", "Roofs found in the points, compared with TRPA's 2019 layer", "Tested on one tile. No updated layer yet"],
@@ -239,26 +248,25 @@ def content():
     ])
 
     h1("Results")
-    p("Basin figures in this section cover land inside the TRPA boundary, leaving out Lake Tahoe. Smaller lakes are included and count as having no canopy. **Canopy figures were made before roofs, clouds, and birds were removed, and tree figures before roofs were.** They will be updated when the final run is finished. Buildings cover about 1 percent of the land, so the averages should change little.")
+    p(f"Basin figures in this section cover land inside the TRPA boundary, leaving out Lake Tahoe. Smaller lakes are included and count as having no canopy. Canopy, tree, and gap figures are from the run of {date(R['runs']['tiles']['start'])}, after roofs, clouds, and birds were removed." + ("" if "change" in R["runs"] else " Ground change figures are from an earlier run on a workstation."))
 
     h2("Coverage")
-    p("Of 204,948 acres of land, 198,388 acres (96.8 percent) have results and 6,561 acres do not. Nearly all of the gap is along the northeast and east edges. Those tiles are not in any of the three USGS work units, so other data would be needed there, such as the 2010 LiDAR. Four tiles that USGS published were needed but missing from the TRPA archive, and were downloaded for this work: 11SKD4208, 11SKD4109, 11SKD4152, and 11SKC4092. They added 347 acres of land, most of it just south of the lake, and should be copied into the archive.")
+    p(f"Of {n(b['land_acres'])} acres of land, {n(b['data_acres'])} acres ({covered:.1f} percent) have results and {n(b['land_acres'] - b['data_acres'])} acres do not. Nearly all of the gap is along the northeast and east edges. Those tiles are not in any of the three USGS work units, so other data would be needed there, such as the 2010 LiDAR. Four tiles that USGS published were needed but missing from the TRPA archive, and were downloaded for this work: 11SKD4208, 11SKD4109, 11SKD4152, and 11SKC4092. They added 347 acres of land, most of it just south of the lake, and should be copied into the archive.")
 
     h2("Canopy cover and height")
-    p("Median canopy cover is 43 percent. Cover is at least 40 percent on 54 percent of the land and below 10 percent on 13 percent.")
-    table([["Canopy cover", "Acres", "Share of land with data"],
-           ["Under 10 percent", "26,576", "13.4%"], ["10 to 25 percent", "26,595", "13.4%"], ["25 to 40 percent", "38,039", "19.2%"],
-           ["40 to 60 percent", "61,727", "31.1%"], ["60 percent or more", "45,450", "22.9%"]], [3600, 2400, 3360], "Table 5. Canopy cover above 2 meters")
+    p(f"Median canopy cover is {b['cover_median']:.0f} percent. Cover is at least 40 percent on {b['cover_40_pct']:.0f} percent of the land and below 10 percent on {b['cover'][0]['pct']:.0f} percent.")
+    table([["Canopy cover", "Acres", "Share of land with data"], *classes(b["cover"], ["Under 10 percent", "10 to 25 percent", "25 to 40 percent", "40 to 60 percent", "60 percent or more"])], [3600, 2400, 3360], "Table 5. Canopy cover above 2 meters")
     image("f_maps.png", 6.0, "Two maps of the Lake Tahoe Basin: canopy cover, highest on the west shore, and canopy height, tallest on the west shore and lowest in Desolation Wilderness", "Figure 4. Canopy cover and canopy height at 30 meters. Both are lowest in the high granite country southwest of the lake.")
-    p("Height was summarized on the 171,811 acres with at least 10 percent cover. Just over half has a canopy height of 20 to 30 meters. About 1 percent, or 1,598 acres, is taller than 40 meters (131 feet).")
-    image("f_height.png", 5.4, "Bar chart of canopy height: under 10 meters 4 percent, 10 to 20 meters 25 percent, 20 to 30 meters 53 percent, 30 to 40 meters 17 percent, over 40 meters 1 percent", "Figure 5. Canopy height where canopy cover is at least 10 percent.")
+    p(f"Height was summarized on the {n(b['height_acres'])} acres with at least 10 percent cover. Just over half has a canopy height of 20 to 30 meters. About 1 percent, or {n(b['height'][-1]['acres'])} acres, is taller than 40 meters (131 feet).")
+    image("f_height.png", 5.4, "Bar chart of canopy height: " + ", ".join(f"{name} {h['pct']:.0f} percent" for name, h in zip(["under 10 meters", "10 to 20 meters", "20 to 30 meters", "30 to 40 meters", "over 40 meters"], b["height"])), "Figure 5. Canopy height where canopy cover is at least 10 percent.")
 
     h2("Trees, crowns, and canopy gaps, preliminary")
-    p("The first Basin-wide run mapped about 11 million treetops at least 5 meters tall. Two percent of them sit on mapped buildings, because roofs were still in the canopy. The final run will take most of those out.")
+    p(f"The Basin-wide run mapped about {t['trees'] / 1e6:.1f} million treetops at least 5 meters tall. Removing roofs cut the treetops on mapped buildings from about 228,000 to about {on_roof}, which is {100 * t['trees_on_buildings'] / t['trees']:.1f} percent of all treetops. Those that remain have not been checked, and each is marked in the on_building field.")
     table([["Measure", "Result"],
-           ["Treetops, 5 meters and taller", "11,067,202, including 227,990 on mapped buildings"], ["Treetops, 20 meters and taller", "4,726,203"], ["Treetops, 30 meters and taller", "1,186,459"],
-           ["Treetops, 40 meters and taller", "106,812"], ["Treetops, 50 meters and taller", "3,540"], ["Median treetop height", "18.2 meters (60 feet)"], ["Median crown diameter", "4.9 meters (16 feet)"], ["Land under crowns", "70,598 acres"],
-           ["Canopy gaps, 0.1 acre and larger", "41,034 gaps on 30,734 acres"], ["Canopy gaps, 1 acre and larger", "2,659 gaps"], ["Canopy gaps, 100 acres and larger", "24 gaps on 10,385 acres"]], [4200, 5160], "Table 6. Trees and canopy gaps, first Basin-wide run")
+           ["Treetops, 5 meters and taller", f"{n(t['trees'])}, including {n(t['trees_on_buildings'])} on mapped buildings"], *[[f"Treetops, {m} meters and taller", n(t[f"trees_{m}m_and_up"])] for m in (20, 30, 40, 50)],
+           ["Median treetop height", feet(t["median_height_m"])], ["Median crown diameter", feet(t["median_crown_diam_m"])], ["Land under crowns", f"{n(t['crown_acres'])} acres"],
+           ["Canopy gaps, 0.1 acre and larger", f"{n(t['gaps'])} gaps on {n(t['gap_acres'])} acres"], ["Canopy gaps, 1 acre and larger", f"{n(t['gaps_1_acres_and_up'])} gaps"],
+           ["Canopy gaps, 100 acres and larger", f"{n(t['gaps_100_acres_and_up'])} gaps on {n(R['gap_sizes'][-1]['acres'])} acres"]], [4200, 5160], "Table 6. Trees and canopy gaps")
     p("**How the rules were chosen.** Before the Basin-wide run, TRPA compared two sets of rules on six tiles averaging 220 acres: the existing TRPA settings and the OFO defaults, which build on Popescu and Wynne (2004).")
     table([["Measure", "TRPA, 1 m", "TRPA, 0.5 m", "OFO, 1 m", "OFO, 0.5 m"],
            ["Treetops per acre, 5 m and taller", "26", "28", "54", "56"], ["Treetops per acre, 20 m and taller", "14", "15", "25", "24"],
@@ -267,17 +275,17 @@ def content():
     p("The rules matter much more than the cell size. The OFO rules find about twice as many trees, and at 0.5 meters they rarely place two tops on one crown. TRPA chose the OFO rules at 0.5 meters for this reason, but the counts do not show which is right. That takes field-measured trees. Every method will miss small trees under the canopy, so treetop counts should not be reported as trees per acre.")
 
     h2("Slope")
-    p("Half of the land is steeper than about 26 percent. Table 8 uses the classes on TRPA's slope map service. It comes from the 10-meter layer and covers the 194,865 acres with ground data.")
-    table([["Slope", "Acres", "Share of land with ground data"], ["0 to 5 percent", "20,845", "10.7%"], ["5 to 15 percent", "38,266", "19.6%"], ["15 to 30 percent", "51,007", "26.2%"], ["30 to 50 percent", "51,916", "26.6%"], ["Over 50 percent", "32,831", "16.8%"]],
+    p(f"Half of the land is steeper than about {b['slope_median']:.0f} percent. Table 8 uses the classes on TRPA's slope map service. It comes from the 10-meter layer and covers the {n(b['slope_acres'])} acres with ground data.")
+    table([["Slope", "Acres", "Share of land with ground data"], *classes(b["slope"], ["0 to 5 percent", "5 to 15 percent", "15 to 30 percent", "30 to 50 percent", "Over 50 percent"])],
           [3600, 2400, 3360], "Table 8. Land by slope class")
 
     h2("Ground change, 2010 to 2022")
-    p("The comparison found 806 places where the ground changed. More than half are not useful leads: 420 are uncertain, mostly thick brush or rough rock, and 87 look like old snow. That leaves 299 to review. About 85 percent of the volume in those 299 places looks like grading or construction.")
+    p(f"The comparison found {n(sum(k['sites'] for k in g))} places where the ground changed. More than half are not useful leads: {n(kind('Uncertain')['sites'])} are uncertain, mostly thick brush or rough rock, and {n(kind('snow')['sites'])} look like old snow. That leaves {to_review} to review. "
+      f"About {100 * moved(kind('grading')) / sum(map(moved, review)):.0f} percent of the volume in those {to_review} places looks like grading or construction.")
     table([["Likely cause", "Places", "Acres", "Ground lost (cubic yards)", "Ground gained (cubic yards)"],
-           ["Likely grading or construction", "187", "106", "510,000", "610,000"], ["Stream channel change or restoration", "71", "24", "71,000", "71,000"], ["Possible slide or rockfall", "10", "2", "9,000", "5,000"],
-           ["Possible debris flow or gully", "4", "1", "6,000", "2,000"], ["Other ground change", "27", "5", "25,000", "8,000"]], [3360, 1100, 1100, 1900, 1900], "Table 9. Places to review, by likely cause")
+           *[[k["kind"], n(k["sites"]), n(k["acres"]), near(k["cut_yd3"], -3), near(k["fill_yd3"], -3)] for k in map(kind, ("grading", "Stream", "slide", "debris", "Other"))]], [3360, 1100, 1100, 1900, 1900], "Table 9. Places to review, by likely cause")
     p("Volumes are the difference between the two surfaces, so soil that was dug up and put back at the same height does not count. Stockpiles do. Losses and gains do not balance, because material also comes into the Basin and leaves it.")
-    p("**Large grading.** Twenty-two places moved more than 5,000 cubic yards each, and 101 moved more than 1,000. The largest are:")
+    p(f"**Large grading.** Of the grading places, {sum(v > 5000 for v in grading)} moved more than 5,000 cubic yards each, and {sum(v > 1000 for v in grading)} moved more than 1,000. The largest are:")
     bullets([
         "**Northeast of Meyers (38.8745, -119.9871).** About 20 acres, with 227,000 cubic yards lost and 176,000 gained. The surface looks like an engineered cap. It may be the Meyers Landfill, which LT Info lists as capped in 2011 and 2012, but the location still has to be confirmed.",
         "**Yard west of the airport (38.9021, -120.0070).** Large stockpiles, about 86,000 cubic yards more than in 2010.",
@@ -303,7 +311,7 @@ def content():
         "**No field validation yet.** No layer has been compared with field-measured trees or plots. The accuracy in Table 1 is what USGS tested for its own ground surface. It does not describe the forest layers.",
         "**The data show 2022.** Later fire, treatment, growth, and tree death are not included. Delayed mortality from the Caldor Fire may not be fully captured.",
         "**Cover depends on how it is counted.** Thirty-meter cover is a share of laser pulses, not of ground area, and it runs higher than the average of the 1-meter cells. Choose one version before comparing cover with a cutoff, such as the 40 and 50 percent lines between open and closed canopy in the TRPA forest health standards.",
-        "**A few roofs may remain in the canopy.** Most are roofs hidden under trees. Decks, power lines, and parked trucks can also count as canopy. In neighborhoods, use the canopy layers for blocks and larger areas.",
+        "**Some roof remains in the canopy.** In five built-up tiles checked after the run, 80 to 86 percent of the area well inside mapped buildings is blank in the canopy height layer. In the two looked at closely, the rest is mostly tree crowns over roofs, plus the rims of some large or stepped roofs. Decks, power lines, and parked trucks can also count as canopy. In neighborhoods, use the canopy layers for blocks and larger areas.",
         "**Ground change places are leads, not findings.** No geologist has looked at them, and they have not been compared with permits. Changes smaller than about half a meter, or narrower than about 6 meters, are missed. Old snow, thick brush, and cliffs can look like change.",
         "**Flow lines come from the shape of the land.** They do not show whether water is there. Storm drain pipes are not included, and some culverts are missing, so check a crossing before relying on it.",
         "**Extreme values can be false.** Clouds and birds can only be found where flight lines overlap, so a few may remain. A maximum height above about 60 meters is more likely to be a wire, a bird, or a cliff edge than a tree. Use the 95th percentile for canopy height.",
@@ -315,9 +323,8 @@ def content():
 
     h2("Finish this project")
     bullets([
-        "Rerun the 370 tiles that have mapped buildings, so roofs come out of the final layers, and update the canopy, tree, and gap figures in this report.",
         "Run the ground change and drainage steps on the server. The ground change results here came from a full run on a workstation, and drainage has been run on one watershed.",
-        "Review the 299 ground change places with a geologist and with permit staff, largest first.",
+        f"Review the {to_review} ground change places with a geologist and with permit staff, largest first.",
         "Compare the flow lines with TRPA's culvert and storm drain records.",
         "Compare cover, height, and treetops with field plots measured between about 2020 and 2024.",
         "Decide how to fill the northeast and east gap for the other layers.",

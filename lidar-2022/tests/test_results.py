@@ -122,3 +122,14 @@ def test_places_keep_the_kinds_to_review_with_coordinates(tmp_path):
 def test_a_rerun_of_some_tiles_is_a_full_run():
     text = "\n".join([log("tiles", "2026-12-29", "1,643 tiles queued (157.1 GB), 2 already done, 3 workers"), log("tiles", "2026-12-30", "1,643 tiles queued (157.1 GB), 1,273 already done, 3 workers")])
     assert results.latest(results.stage_runs(text))["tiles"]["end"].startswith("2026-12-30")
+
+
+def test_the_run_that_published_the_logs_still_counts_as_finished(published, monkeypatch, tmp_path_factory):
+    """publish copies its own log to the products folder before its last line is written; the copy on the machine that ran it is whole."""
+    import summarize_results as s
+    pub, land, lake = published; (pub / "run_records" / "logs").mkdir(parents=True); here = tmp_path_factory.mktemp("logs"); name = "lidar_server_2026-12-30_135430.log"
+    (pub / "run_records" / "logs" / name).write_text(log("publish", "2026-12-30", "copying", done=False), encoding="utf-8"); (here / name).write_text(log("publish", "2026-12-30", "copying"), encoding="utf-8")
+    (here / "lidar_server_2026-12-31_090000.log").write_text(log("merge", "2026-12-31"), encoding="utf-8")          # never published, so its products are not on F: and it does not count
+    monkeypatch.setattr(s, "shapes", lambda cfg: (land, lake, 26910)); monkeypatch.setattr(s, "LOCAL_LOGS", here, raising=False)
+    s.main(["--published", str(pub)]); r = json.loads((pub / "run_records" / "results.json").read_text(encoding="utf-8"))
+    assert r["runs"].get("publish", {}).get("end") == "2026-12-30 10:02:00" and "merge" not in r["runs"]

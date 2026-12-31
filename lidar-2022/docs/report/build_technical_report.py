@@ -8,7 +8,6 @@ from dated tests and one-time checks that a rerun does not repeat. The Word writ
 """
 import json
 import sys
-from datetime import datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -18,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path[:0] = [str(HERE), str(ROOT / "scripts")]
 import build_report as br
-from build_report import bullets, code, h2, image, p
+from build_report import bullets, code, date, h2, image, p
 from write_metadata import describe
 
 TITLE = "Lake Tahoe Basin 2022 LiDAR: Technical Report"
@@ -35,10 +34,6 @@ n = lambda v: f"{v:,.0f}"
 pct = lambda v: f"{v:.0f} percent"
 share = lambda v: f"{v:.1f}%"
 acres = lambda v: f"{v:,.0f} acres"
-
-
-def date(s):
-    d = datetime.fromisoformat(s); return f"{['Jan.', 'Feb.', 'March', 'April', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'][d.month - 1]} {d.day}, {d.year}"
 
 
 def roofs_out(stage="tiles"):
@@ -88,7 +83,7 @@ ISSUES = [
     ("edge", 2, "False ground at slanted survey edges", "Ground, slope, and hillshade near Crystal Bay and Incline Village and along the outer edge. A flat band up to 10 meters wide covered real ground in the next tile.", "{edge}", "Nothing to do for layers made on or after Dec. 30, 2026. Do not use older copies."),
     ("clouds", 3, "Clouds, smoke, and birds were not marked by USGS", "Canopy height, maximum height, and treetops. Clouds looked like very tall trees.", "Fixed", "Ground that only one flight line covers cannot be judged, so a few false returns may remain."),
     ("max", 7, "Very high maximum heights are often false", "chm_1m and the max layers. Above about 60 meters, a wire, a bird, or a cliff edge is more likely than a tree.", "Handled", "Use the 95th percentile (p95_30m) for canopy height."),
-    ("roofs", 4, "USGS did not mark buildings", "Cover, height, understory share, trees, and fuels in developed areas. Roofs read as flat, solid canopy.", "{roofs}", "Some roofs under trees remain. Use the canopy layers for blocks and larger areas in neighborhoods."),
+    ("roofs", 4, "USGS did not mark buildings", "Cover, height, understory share, trees, and fuels in developed areas. Roofs read as flat, solid canopy.", "{roofs}", "Roofs under trees and the rims of some large roofs remain. Use the canopy layers for blocks and larger areas in neighborhoods."),
     ("objects", 6, "Decks, wires, and parked trucks can count as canopy", "Canopy layers in developed areas, one or a few cells at a time.", "Open", "Do not read single 1-meter cells as proof of a tree."),
     ("cover", 6, "The 30-meter and 1-meter cover layers do not average to the same value", "Any cutoff applied to cover. Across the Basin, 30-meter cover averages {cover_diff} points more than the 1-meter cells, because crowns catch more pulses than open ground.", "By design", "Pick one version before comparing with a standard, and say which one was used."),
     ("allgt2", 7, "The all-return statistics are lower than tree height", "Layers starting with all_. They include low returns near the ground.", "By design", "Use the gt2 layers to describe trees."),
@@ -247,7 +242,9 @@ def roofs():
         p("The Basin-wide run with roofs removed started on Dec. 30, 2026. It redoes the roughly 370 tiles that have mapped buildings. On the two-tile test that morning, 1,706,438 returns were marked in a South Lake Tahoe tile and 576,380 in a Tahoe City tile. Until the new run is in, the canopy, tree, and gap numbers in this report still include roofs. Buildings cover about 1 percent of the land, so Basin averages should change little.")
     image("f_roofs_removed.png", 6.0, "Two maps of canopy cover in a South Lake Tahoe neighborhood. Before, roofs are shaded like trees. After, roofs are blank and the trees remain", "Figure 1. Canopy cover in South Lake Tahoe before and after roofs were removed. Red outlines are buildings from the 2019 impervious layer.")
     h2("Checks")
-    bullets(["The rules were set on the South Lake Tahoe tile (10SGJ5910) and then tested on the Tahoe City tile (10SGJ4639). In both, about 95 percent of the marked first returns were single returns, which is what a hard surface gives. For trees the share was about a third.",
+    bullets((["After the Basin-wide run, five built-up tiles were checked: Meyers (10SBJ3805), South Lake Tahoe (11SKD4415 and 11SKD4314), Kings Beach (10SGJ5647), and Dollar Point (10SGJ5041). In each, 80 to 86 percent of the area more than 2 meters inside a mapped building is blank in the canopy height layer. "
+              "In the two looked at closely, the rest is mostly tree crowns over roofs, plus the rims of some large or stepped roofs, clearest near Heavenly Village."] if full else []) +
+            ["The rules were set on the South Lake Tahoe tile (10SGJ5910) and then tested on the Tahoe City tile (10SGJ4639). In both, about 95 percent of the marked first returns were single returns, which is what a hard surface gives. For trees the share was about a third.",
              "Returns left on mapped buildings were 35 percent single in South Lake Tahoe, so nearly all are trees. In Tahoe City it was 48 percent, so more roof may remain there.",
              "Two forest tiles with few buildings had one false roof between them."])
     issues("roofs", "objects")
