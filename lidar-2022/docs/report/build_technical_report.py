@@ -104,7 +104,7 @@ ISSUES = [
     ("pipes", 11, "Flow lines leave out storm drains and some culverts", "Flow direction, accumulation, and flow lines, mostly in developed areas.", "Open", "Compare with TRPA's culvert and storm drain records. Check a crossing before relying on it."),
     ("edge2010", 11, "2010 ground fills the northeast edge", "Drainage near Incline Village. It lets creeks keep their headwaters, but it is 12 years older.", "By design", "Do not use the hydro-enforced surface for elevation there."),
     ("moved", 11, "Channels that were moved stay filled", "Drainage along the Upper Truckee River. The old channel is not opened, because the river was moved.", "By design", "None."),
-    ("lakes", 11, "Flow lines cross lakes as straight lines", "Flow lines and stream order inside lakes and ponds other than Lake Tahoe. A lake is treated as flat, so each stream that enters one runs straight to the outlet beside the others.", "By design", "Erase the lines inside lake polygons before mapping streams or adding up their length."),
+    ("lakes", 11, "Flow lines cross lakes as straight lines", "Flow lines and stream order inside lakes and ponds other than Lake Tahoe. A lake is treated as flat, so each stream that enters one runs straight to the outlet beside the others.", "By design", "{lakes_do}"),
     ("paving", 12, "Laser strength alone does not separate pavement", "Any update of impervious surface. It was right about 72 percent of the time on the test tile.", "Open", "Add aerial imagery with a near-infrared band, taken close to 2022."),
     ("cbh", 13, "Canopy base height is not believable", "cbh_30m, cbh_landfire_units, and their difference layers. Most cells sit at the 2-meter minimum the method allows.", "Do not use", "Do not publish, share, or model with it. Use LANDFIRE."),
     ("fuelcal", 13, "Bulk density and fuel load are not calibrated", "The cbd and cfl layers. Leaf mass comes from conifers in the Pacific Northwest, and wood density is assumed.", "Open", "Treat them as patterns, not amounts, until they are compared with field fuel data."),
@@ -116,7 +116,13 @@ def issue_text(s):
     b = R["basin"]; g = R["ground_change"] or []
     return (s.replace("{missing}", n(b["land_acres"] - b["data_acres"])).replace("{cover_diff}", n(b["mean_all_cells"]["cover_30m"] - R["rasters"]["basin_1m/cover_1m"]["mean"])).replace("{on_building}", n(R["trees"]["trees_on_buildings"])).replace("{review}", n(sum(k["sites"] for k in g if to_review(k))))
             .replace("{edge}", "Fixed" if roofs_out("basin1m") else "Fixed in the code, final layers pending").replace("{roofs}", "Fixed" if roofs_out("merge") and roofs_out("vegetation") else "Fixed in the code, final layers pending")
-            .replace("{onroof}", "Handled" if roofs_out("vegetation") else "Final layers pending"))
+            .replace("{onroof}", "Handled" if roofs_out("vegetation") else "Final layers pending")
+            .replace("{lakes_do}", "Leave out the lines where in_lake is Yes before mapping streams, and subtract lake_ft before adding up their length." if marked() else "Erase the lines inside lake polygons before mapping streams or adding up their length."))
+
+
+def marked():
+    """Whether the flow line layer marks lake crossings, which it does from the first run of hydro or flowlines after Dec. 31, 2026."""
+    return bool(R["flow_lines"]) and "lake_miles" in R["flow_lines"][0]
 
 
 def issues(*keys):
@@ -124,6 +130,15 @@ def issues(*keys):
 
 
 to_review = lambda k: not k["kind"].startswith(("Uncertain", "Likely snow"))
+
+
+def lakes_check(f):
+    """Flow line length inside lakes: from the layer once it marks them, and before that from the one-time check of Dec. 31, 2026."""
+    if not marked():
+        return "**Lakes add length.** About 155 miles of flow lines, 5 percent of the total, lie inside mapped lakes and ponds other than Lake Tahoe."
+    total = lambda k: sum(x[k] for x in f); lake, on, miles = total("lake_miles"), total("marked_lake_miles"), (R.get("drainage") or {}).get("miles") or total("miles")
+    return (f"**Lakes add length.** {n(lake)} miles of flow lines, {100 * lake / miles:.0f} percent of the total, lie inside mapped lakes and ponds other than Lake Tahoe. The in_lake field marks the {n(total('marked_lines'))} lines that are more than half inside one. "
+            f"Those lines hold {n(on)} of the {n(lake)} miles, along with {n(total('marked_miles') - on)} miles outside a lake. The other {n(round(lake) - round(on))} miles are on lines that only start or end in a lake. The lake_ft field gives the feet inside a lake for every line.")
 
 
 def class_rows(rows, unit):
@@ -385,14 +400,17 @@ def drainage():
     bullets(["**Reuse the 2010 culverts.** TRPA's 2010 surface already has culverts cut in. A cut is reused where 2022 still shows the fill, the cut is at least 0.5 meters deep, and part of it is on pavement. Short blockages on a mapped stream are opened too.",
              "**Leave moved channels alone.** A long filled channel means the stream was moved, so it stays filled.",
              "**Open what still ponds.** Ponds at least 0.15 meters deep and 20 square meters in area get a path out along the line with the least digging (Lindsay and Dhun, 2015). A path can be 60 meters long and cut through 6 meters of fill. It follows channels that were open in 2010.",
-             "**Treat lakes as flat.** Streams run through lakes other than Lake Tahoe.",
+             "**Treat lakes as flat.** Streams run through lakes other than Lake Tahoe." + (" The flow line layer marks the lines that do, using the lakes, ponds, and reservoirs of the National Hydrography Dataset." if marked() else ""),
              "**Trace the water.** What is left is filled. Flow direction, flow accumulation, and stream order follow. A flow line starts where 5 acres drain to one path."])
     h2("Results")
     if f:
         miles = sum(x["miles"] for x in f); d = R.get("drainage") or {}; has = lambda *keys: all(d.get(k) is not None for k in keys)
         p((f"The Basin has {n(d['flow_lines'])} flow lines that total {n(d.get('miles') or miles)} miles." if has("flow_lines") else f"The Basin has {n(miles)} miles of flow lines.") + " They include ditches and swales, so this is not a count of stream miles."
           + (f" The run reused {n(d['culverts'])} culverts and other openings from the 2010 surface and cut {n(d['paths'])} more paths through road fills and other blockages." if has("culverts", "paths") else ""))
-        table([["Stream order", "Miles", "Share"], *[[str(int(x["stream_order"])), n(x["miles"]), share(100 * x["miles"] / miles)] for x in f]], [3600, 2700, 3060], "Flow lines by stream order")
+        if marked():
+            table([["Stream order", "Miles", "Share", "Miles in lakes"], *[[str(int(x["stream_order"])), n(x["miles"]), share(100 * x["miles"] / miles), n(x["lake_miles"])] for x in f]], [2800, 2200, 2160, 2200], "Flow lines by stream order")
+        else:
+            table([["Stream order", "Miles", "Share"], *[[str(int(x["stream_order"])), n(x["miles"]), share(100 * x["miles"] / miles)] for x in f]], [3600, 2700, 3060], "Flow lines by stream order")
     else:
         p("This step has not been run for the whole Basin. It was tested on Wood Creek in Incline Village, where it reused about 330 culverts and other blockages from the 2010 surface, cut 270 more paths, and mapped about 21 miles of flow lines.")
     if f:
@@ -403,7 +421,7 @@ def drainage():
     bullets(([  # one-time comparison of the Dec. 31, 2026 flow lines (23,857 lines) with NHD Flowline and the NHD lakes TRPA serves, on a 10-meter grid
              "**Mapped streams have a flow line.** On Dec. 31, 2026, the flow lines were compared with the NHD flowlines that TRPA serves, inside the 64 watersheds. Of 387 miles of perennial streams, 94 percent of the length has a flow line within 30 meters, and 98 percent within 60 meters. For 194 miles of named streams it is 93 and 98 percent. For 1,453 miles of ephemeral streams it is 65 and 80 percent. Trout Creek and Big Meadow Creek (77 percent within 30 meters) and Third Creek (81 percent) match least.",
              "**Most small flow lines are not in NHD.** Of the flow lines that drain more than 1 square mile, 86 percent of the length is within 30 meters of an NHD line. Of those that drain 5 to 40 acres, 48 percent is.",
-             "**Lakes add length.** About 155 miles of flow lines, 5 percent of the total, lie inside mapped lakes and ponds other than Lake Tahoe."] if f else []) + [
+             lakes_check(f)] if f else []) + [
              "On Wood Creek, an early version left the channel above SR 28, because fill blocked a short stretch beside lower ground. The rule for short blockages fixed it. The mapped flow now follows the creek to the lake.",
              "Flow accumulation is calculated by TRPA code because it is about 35 times faster. It gave the same value as ArcGIS in every cell compared."])
     issues("pipes", "edge2010", "moved", "lakes")
@@ -635,6 +653,11 @@ foreach ($stage in "change","hydro","publish") {
   & $py scripts\lidar_server.py $stage
   if ($LASTEXITCODE) { "STOPPED at $stage"; break }
 }
+""")
+    p("The flow line layer can be rebuilt on its own from the watersheds already done, for example after changing hydro.lake_share, which sets when a line counts as crossing a lake. It takes about a minute:")
+    code(r"""
+& $py scripts\lidar_server.py flowlines
+& $py scripts\lidar_server.py publish
 """)
     p("Then write the metadata and collect the numbers for the reports:")
     code(r"""

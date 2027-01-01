@@ -182,7 +182,7 @@ layers:
       collect from the shape of the land. They do not show whether a channel or water is there, and storm drain pipes are not included.
     how: >
       Traced from the 1 m flow accumulation. Road fills were opened where TRPA's 2010 bare earth has a culvert cut in, and then along the
-      easiest path out of what still ponded, following channels that were open in 2010. Land the 2022 lidar does not cover uses 2010 ground. Lines run through lakes other than Lake Tahoe. Bends were simplified by up to 0.75 m.
+      easiest path out of what still ponded, following channels that were open in 2010. Land the 2022 lidar does not cover uses 2010 ground. A lake other than Lake Tahoe is treated as flat, so lines cross it as straight paths that are not channels; in_lake and lake_ft mark them, using the lakes, ponds, and reservoirs of the National Hydrography Dataset. Bends were simplified by up to 0.75 m.
     fields:
       line_id: "Number of the line. It can change if the layer is rebuilt."
       watershed: "TRPA watershed the line is in."
@@ -191,6 +191,8 @@ layers:
       length_ft: "Length along the flow path, in feet."
       drop_ft: "Elevation lost from the upper to the lower end, in feet."
       slope_pct: "Drop divided by length, in percent."
+      in_lake: "Yes where more than half of the line's length is inside a mapped lake, pond, or reservoir other than Lake Tahoe, and No otherwise. Leave out the Yes lines to map streams."
+      lake_ft: "Feet of length_ft that are inside a mapped lake, pond, or reservoir other than Lake Tahoe. Subtract it to add up length outside lakes."
 
 # all_<stat> and gt2_<stat> in height_stats_30m and sig_package
 height_sets:

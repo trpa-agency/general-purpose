@@ -245,14 +245,45 @@ def _save_lines(path, rows, name, epsg):
     lyr.CommitTransaction(); ds = None
 
 
-def write_lines(ds, files, name, epsg):
-    """Every watershed's lines in one layer. Returns the count and miles by stream order."""
-    lyr = _layer(ds, name, ogr.wkbLineString, epsg, LINE_FIELDS); defn = lyr.GetLayerDefn(); n = 0; miles = {}
+LAKE_FIELDS = [("in_lake", "text"), ("lake_ft", "float")]          # added when the watersheds' lines are joined, so a change to them does not need drainage to run again
+
+
+def lake_boxes(lakes):
+    """The extent of each lake as (xmin, xmax, ymin, ymax), to find the few lakes near a line quickly."""
+    return np.array([g.GetEnvelope() for g in lakes], dtype=float).reshape(-1, 4)
+
+
+def lake_share(line, lakes, boxes):
+    """Share of a line's length that lies inside the lake polygons, 0 to 1."""
+    n = line.Length()
+    if n <= 0 or not len(lakes):
+        return 0.0
+    a, b, c, d = line.GetEnvelope(); near = np.nonzero((boxes[:, 0] <= b) & (boxes[:, 1] >= a) & (boxes[:, 2] <= d) & (boxes[:, 3] >= c))[0]
+    return min(sum(line.Intersection(lakes[i]).Length() for i in near if line.Intersects(lakes[i])) / n, 1.0)
+
+
+def other_lakes(lakes, tahoe):
+    """The lakes and ponds that are not Lake Tahoe. Drainage stops at Lake Tahoe's shore, and a second map of the lake draws that shore a little differently."""
+    out = []
+    for g in lakes:
+        g = g if g.IsValid() else g.Buffer(0)
+        if g.Intersection(tahoe).GetArea() < 0.5 * g.GetArea():
+            out.append(g)
+    return out
+
+
+def write_lines(ds, files, name, epsg, lakes=(), share=0.5):
+    """Every watershed's lines in one layer. A lake is flat, so lines cross it as straight paths that are not channels: a line with more than `share` of its length inside the
+    lakes gets in_lake Yes, and lake_ft is the part of every line's length_ft that is inside them.
+    Returns the count, and by stream order: miles, lake_miles, and the count, miles, and lake miles of the marked lines."""
+    lyr = _layer(ds, name, ogr.wkbLineString, epsg, LINE_FIELDS + LAKE_FIELDS); defn = lyr.GetLayerDefn(); n = 0; by = {}; lakes = list(lakes); boxes = lake_boxes(lakes)
     for p in files:
         src = ogr.Open(str(p))
         for f in src.GetLayer(0):
-            n += 1; g = ogr.Feature(defn); g.SetGeometry(f.GetGeometryRef()); g.SetField("line_id", n)
+            n += 1; shape = f.GetGeometryRef(); g = ogr.Feature(defn); g.SetGeometry(shape); g.SetField("line_id", n)
             for k, _ in LINE_FIELDS[1:]:
                 g.SetField(k, f.GetField(k))
-            lyr.CreateFeature(g); o = f.GetField("stream_order"); miles[o] = miles.get(o, 0) + f.GetField("length_ft") / 5280
-    return n, miles
+            part = lake_share(shape, lakes, boxes); ft = f.GetField("length_ft"); yes = part > share; g.SetField("in_lake", "Yes" if yes else "No"); g.SetField("lake_ft", round(ft * part, 1)); lyr.CreateFeature(g)
+            t = by.setdefault(f.GetField("stream_order"), {"miles": 0.0, "lake_miles": 0.0, "marked_lines": 0, "marked_miles": 0.0, "marked_lake_miles": 0.0}); mi = ft / 5280
+            t["miles"] += mi; t["lake_miles"] += mi * part; t["marked_lines"] += int(yes); t["marked_miles"] += mi * yes; t["marked_lake_miles"] += mi * part * yes
+    return n, by

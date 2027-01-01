@@ -76,3 +76,12 @@ def test_the_slides_not_looked_at_follow_the_count():
 def test_the_basin_flow_map_and_the_stream_check_come_with_the_basin_run():
     got = text(after_drainage()); assert "Figure 8. Flow lines across the Basin" in got and "94 percent of the length of year-round streams" in got and "cross lakes and ponds as straight lines" in got
     r = copy.deepcopy(RESULTS); r["flow_lines"] = None; r.pop("drainage", None); got = text(r); assert "Figure 8. Flow lines in the Wood Creek watershed" in got and "year-round streams" not in got and "straight lines" not in got
+
+
+MARKED = [{"stream_order": 1, "miles": 1407.4, "lake_miles": 80.2, "marked_lines": 500, "marked_miles": 85.0, "marked_lake_miles": 70.0}, {"stream_order": 2, "miles": 938.2, "lake_miles": 40.1, "marked_lines": 200, "marked_miles": 45.0, "marked_lake_miles": 38.0}]
+
+
+def test_lake_crossings_are_counted_from_the_layer_once_it_marks_them():
+    r = after_drainage(); typed = text(r); assert "Those make up about 155 miles, or 5 percent of the total." in typed and "The layer marks" not in typed
+    r["flow_lines"] = MARKED; s = text(r)
+    assert "Those make up 120 miles, or 5 percent of the total. The layer marks the lines that are mostly inside a lake or pond, so they can be left off a stream map." in s and "155 miles" not in s

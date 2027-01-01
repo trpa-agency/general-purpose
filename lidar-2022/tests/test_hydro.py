@@ -184,3 +184,45 @@ def test_a_blocked_creek_follows_the_channel_2010_shows_open():
 def test_2010_changes_nothing_where_water_is_not_blocked():
     n = 150; r, c = np.mgrid[0:n, 0:n].astype(float); z = 100 - 0.05 * r; old = z.copy(); old[:, 40:44] -= 2                 # an old channel, filled in since
     a, cuts = hydro.breach(z, _fill(z), 1.0, RULE, guide=old); assert not cuts and np.array_equal(a, z)
+
+
+# --- lines that cross lakes ---
+
+def _path(*xy):
+    g = ogr.Geometry(ogr.wkbLineString)
+    for x, y in xy:
+        g.AddPoint_2D(float(x), float(y))
+    return g
+
+
+def test_the_share_of_a_line_inside_lakes_is_by_length():
+    lakes = [rio.box(100, 0, 200, 100), rio.box(300, 0, 350, 100)]; boxes = hydro.lake_boxes(lakes)
+    assert abs(hydro.lake_share(_path((0, 50), (400, 50)), lakes, boxes) - 0.375) < 1e-9                    # 100 m and 50 m of 400 m
+    assert hydro.lake_share(_path((110, 10), (190, 90)), lakes, boxes) == 1.0 and hydro.lake_share(_path((0, 500), (400, 500)), lakes, boxes) == 0.0
+    assert hydro.lake_share(_path((0, 50), (400, 50)), [], hydro.lake_boxes([])) == 0.0
+
+
+def test_lake_tahoe_is_not_one_of_the_lakes():
+    tahoe = rio.box(0, 0, 1000, 1000); pond, tahoe_from_another_map, lagoon = rio.box(2000, 0, 2100, 100), rio.box(-20, -20, 1010, 1010), rio.box(900, 400, 1300, 600)
+    assert [g.GetEnvelope() for g in hydro.other_lakes([pond, tahoe_from_another_map, lagoon], tahoe)] == [pond.GetEnvelope(), lagoon.GetEnvelope()]
+
+
+def _three_lines(path):
+    """A creek, a line that runs 1,000 of its 1,200 m across a lake, and a creek whose last 200 of 800 m are in the lake. Rows: shape, order, acres, meters along the cells, drop."""
+    rows = [(_path((0, 500), (900, 500)), 1, 10.0, 900.0, 9.0), (_path((900, 500), (1300, 500), (2100, 500)), 2, 50.0, 1320.0, 0.0), (_path((400, 100), (1000, 100), (1200, 100)), 1, 8.0, 800.0, 4.0)]
+    hydro._save_lines(path, rows, "A Creek", 26910); return rio.box(1000, 0, 2000, 1000)
+
+
+def test_flow_lines_that_are_mostly_in_a_lake_are_marked_and_every_line_gets_its_lake_feet(tmp_path):
+    lake = _three_lines(tmp_path / "a.gpkg"); ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(tmp_path / "out.gpkg")); n, by_order = hydro.write_lines(ds, [tmp_path / "a.gpkg"], "FlowLines", 26910, [lake], 0.5)
+    rows = [(f["line_id"], f["in_lake"], f["lake_ft"], f["length_ft"]) for f in ds.GetLayerByName("FlowLines")]; ft = 3.2808399
+    assert n == 3 and [r[:2] for r in rows] == [(1, "No"), (2, "Yes"), (3, "No")]
+    assert np.allclose([r[2] for r in rows], [0.0, 1320 * ft * 1000 / 1200, 800 * ft * 200 / 800], atol=0.2)           # the share of the shape, times the length along the cells
+    one, two = by_order[1], by_order[2]; mi = ft / 5280
+    assert np.isclose(one["miles"], 1700 * mi, atol=1e-4) and np.isclose(one["lake_miles"], 200 * mi, atol=1e-4) and (one["marked_lines"], one["marked_miles"], one["marked_lake_miles"]) == (0, 0, 0)
+    assert two["marked_lines"] == 1 and np.isclose(two["marked_miles"], 1320 * mi) and np.isclose(two["marked_lake_miles"], 1100 * mi, atol=1e-4) and np.isclose(two["lake_miles"], 1100 * mi, atol=1e-4)
+
+
+def test_with_no_lakes_no_line_is_marked(tmp_path):
+    _three_lines(tmp_path / "a.gpkg"); ds = ogr.GetDriverByName("GPKG").CreateDataSource(str(tmp_path / "out.gpkg")); n, by_order = hydro.write_lines(ds, [tmp_path / "a.gpkg"], "FlowLines", 26910)
+    assert {(f["in_lake"], f["lake_ft"]) for f in ds.GetLayerByName("FlowLines")} == {("No", 0.0)} and sum(v["lake_miles"] for v in by_order.values()) == 0 and np.isclose(by_order[2]["miles"], 1320 * 3.2808399 / 5280)

@@ -879,7 +879,7 @@ def _watersheds(cfg, st, log, epsg, lake):
 
 def stage_hydro(cfg, st, log, args):
     """Bare earth that water can run through, then where it runs: flow direction, accumulation, and lines, one watershed at a time."""
-    from src import hydro, vegetation as veg
+    from src import hydro
     H = cfg["hydro"]; dtm, epsg, lay = _ground_layers(cfg, st, log, "paved", "lake_tahoe", "not_ground", "streams"); old = _dem_2010(cfg, st, log); lake = rio.read_aoi(lay["lake_tahoe"], epsg); work = Path(st["partials"]).parent / "ground"; d = work / "hydro"; d.mkdir(parents=True, exist_ok=True)
     out = st["out"] / "hydro"; out.mkdir(parents=True, exist_ok=True); arcpy = hydro.arc(d); workers = args.workers or min(int(H["workers"]), max(os.cpu_count() - 1, 1)); sheds = _watersheds(cfg, st, log, epsg, lake); every = len(sheds)
     if args.limit:
@@ -908,9 +908,27 @@ def stage_hydro(cfg, st, log, args):
         log.info(f"Trial on {len(sheds)} watersheds; look at them in {d}. The Basin-wide rasters are written on the full run"); return
     for k, f, nod in (("ground", "lidar2022_dtm_hydro_1m.tif", -9999), ("direction", "lidar2022_flowdir_1m.tif", 0), ("accumulation", "lidar2022_flowacc_1m.tif", -9999)):
         t0 = time.time(); rio.mosaic_cog(sets[k], out / f, nod, resample="AVERAGE" if k == "ground" else "NEAREST"); log.info(f"{f}: {(out / f).stat().st_size / 1e9:.1f} GB, {(time.time() - t0) / 60:.1f} min")
+    _flow_line_layer(cfg, st, log, sets["lines"], epsg, lake)
+
+
+def _flow_line_layer(cfg, st, log, files, epsg, lake):
+    """The flow line geodatabase and its summary table, from each watershed's lines. Lines that cross mapped lakes and ponds other than Lake Tahoe are marked."""
+    from src import hydro, vegetation as veg
+    H = cfg["hydro"]; out = st["out"] / "hydro"; out.mkdir(parents=True, exist_ok=True); src = _map_layer(st, "lakes", H["lakes"], epsg, log); lakes = hydro.other_lakes(rio.fetch_geoms(src, epsg), lake) if src else []
     with veg.geodatabase(out / H["geodatabase"]) as ds:
-        n, miles = hydro.write_lines(ds, sets["lines"], H["name"], epsg)
-    pd.DataFrame(sorted(miles.items()), columns=["stream_order", "miles"]).round(1).to_csv(out / "flow_lines_summary.csv", index=False); log.info(f"{n:,} flow lines, {sum(miles.values()):,.0f} miles: " + ", ".join(f"order {k} {v:,.0f}" for k, v in sorted(miles.items())))
+        n, by = hydro.write_lines(ds, files, H["name"], epsg, lakes, H["lake_share"])
+    t = pd.DataFrame([{"stream_order": k, **v} for k, v in sorted(by.items())]); t.round(1).to_csv(out / "flow_lines_summary.csv", index=False)
+    log.info(f"{n:,} flow lines, {t['miles'].sum():,.0f} miles: " + ", ".join(f"order {k} {v['miles']:,.0f}" for k, v in sorted(by.items())))
+    log.info(f"{t['lake_miles'].sum():,.0f} of those miles are inside {len(lakes):,} mapped lakes and ponds. {t['marked_lines'].sum():,} lines are mostly inside one and have in_lake set to Yes")
+
+
+def stage_flowlines(cfg, st, log, args):
+    """The flow line layer again, from the lines hydro already made for each watershed. Quick, and needs no Spatial Analyst. Use it after a change to how lines are marked."""
+    dtm, epsg, lay = _ground_layers(cfg, st, log, "lake_tahoe"); lake = rio.read_aoi(lay["lake_tahoe"], epsg); d = Path(st["partials"]).parent / "ground" / "hydro"
+    sheds = _watersheds(cfg, st, log, epsg, lake); files = [d / f"{key}_lines_out.gpkg" for key, name, g in sheds]; missing = [name for (key, name, g), p in zip(sheds, files) if not p.exists()]
+    if missing:
+        raise SystemExit(f"{len(missing)} of {len(sheds)} watersheds have no flow lines yet, {missing[0]} for one. Run hydro first")
+    _flow_line_layer(cfg, st, log, files, epsg, lake)
 
 
 BUSY_WAIT_S = 60          # before a file that was open in another program is tried again
@@ -975,8 +993,8 @@ def stage_publish(cfg, st, log, args):
 
 STAGES = {"check": stage_check, "preflight": stage_preflight, "tiles": stage_tiles, "merge": stage_merge, "terrain": stage_terrain,
           "fuels": stage_fuels, "heights": stage_heights, "basin1m": stage_basin1m, "structure1m": stage_structure1m, "treetest": stage_treetest,
-          "trees": stage_trees, "gaps": stage_gaps, "vegetation": stage_vegetation, "change": stage_change, "hydro": stage_hydro, "publish": stage_publish}
-ONLY_BY_NAME = ("treetest", "change", "hydro")          # not part of all; change and hydro need the 2010 ground from SDE and Spatial Analyst
+          "trees": stage_trees, "gaps": stage_gaps, "vegetation": stage_vegetation, "change": stage_change, "hydro": stage_hydro, "flowlines": stage_flowlines, "publish": stage_publish}
+ONLY_BY_NAME = ("treetest", "change", "hydro", "flowlines")          # not part of all; change and hydro need the 2010 ground from SDE and Spatial Analyst, and flowlines only repeats the end of hydro
 
 
 def main(argv=None):

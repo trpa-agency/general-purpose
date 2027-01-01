@@ -102,7 +102,7 @@ def content(results=None):
     R = results or json.loads((HERE / "results.json").read_text(encoding="utf-8")); b, t, g = R["basin"], R["trees"], R["ground_change"]; n = lambda v: f"{v:,.0f}"; near = lambda v, to: f"{round(v, to):,.0f}"
     covered = 100 * b["data_acres"] / b["land_acres"]; tall = sum(h["pct"] for h in b["height"] if h["from"] >= 20); on_roof = near(t["trees_on_buildings"], -3); feet = lambda m: f"{m:.1f} meters ({m * 3.28084:.0f} feet)"
     kind = lambda word: next(k for k in g if word in k["kind"]); review = [k for k in g if not k["kind"].startswith(("Uncertain", "Likely snow"))]; to_review = n(sum(k["sites"] for k in review)); moved = lambda k: k["cut_yd3"] + k["fill_yd3"]
-    flow, dr = R["flow_lines"], R.get("drainage") or {}; flow_miles = (dr.get("miles") or sum(x["miles"] for x in flow)) if flow else 0; ran = lambda *stages: all(s in R["runs"] for s in stages)
+    flow, dr = R["flow_lines"], R.get("drainage") or {}; flow_miles = (dr.get("miles") or sum(x["miles"] for x in flow)) if flow else 0; lake = sum(x["lake_miles"] for x in flow) if flow and "lake_miles" in flow[0] else None;  ran = lambda *stages: all(s in R["runs"] for s in stages)
     size = lambda key, typed: f"{R['rasters'][key]['gb']:.1f} GB" if R["rasters"].get(key, {}).get("gb") else typed; has = lambda *keys: all(dr.get(k) is not None for k in keys)
     grading = [moved(x) for x in R["places"] if "grading" in x["kind"]]; classes = lambda rows, names: [[name, n(c["acres"]), f"{c['pct']:.1f}%"] for name, c in zip(names, rows)]
     image("logo.png", 1.5, "Tahoe Regional Planning Agency logo", jc="left", keep=False)
@@ -304,7 +304,8 @@ def content(results=None):
         first = sum(x["miles"] for x in flow if int(x["stream_order"]) == 1); h2("Drainage")
         p(f"The Basin-wide run mapped {n(flow_miles)} miles of flow lines in {dr.get('watersheds') or 64} watersheds. About {100 * first / sum(x["miles"] for x in flow):.0f} percent is first order, the smallest paths. The lines include ditches and swales, so this is not a count of stream miles."
           + (f" The run reused {n(dr['culverts'])} culverts and other openings from the 2010 surface and cut {n(dr['paths'])} more paths through road fills and other blockages." if has("culverts", "paths") else ""))
-        p("On Dec. 31, 2026, the lines were compared with the streams TRPA already maps. About 94 percent of the length of year-round streams has a flow line within 30 meters. The flow lines also cross lakes and ponds as straight lines, which are not real channels. Those make up about 155 miles, or 5 percent of the total.")
+        p("On Dec. 31, 2026, the lines were compared with the streams TRPA already maps. About 94 percent of the length of year-round streams has a flow line within 30 meters. The flow lines also cross lakes and ponds as straight lines, which are not real channels. "
+          + (f"Those make up {n(lake)} miles, or {100 * lake / flow_miles:.0f} percent of the total. The layer marks the lines that are mostly inside a lake or pond, so they can be left off a stream map." if lake is not None else "Those make up about 155 miles, or 5 percent of the total."))
         p("The steps were first tested on the Wood Creek watershed in Incline Village. In an earlier version, the creek left its channel above SR 28 because fill blocked a short stretch. With that fixed, the mapped flow follows the creek under the highway to the lake. The Basin-wide lines have not yet been compared with culvert and storm drain records.")
     else:
         h2("Drainage, test area")
@@ -413,7 +414,7 @@ def content(results=None):
            ["tree_id", "Number shared by a treetop and its crown", "None"], ["height_m, elev_m", "Height of the treetop above ground, and ground elevation under it", "Meters; meters, NAVD88"],
            ["crown_m2, crown_diam_m", "Crown area seen from above, and the diameter of a circle that size", "Square meters; meters"], ["on_building", "1 where the treetop falls on a mapped building, often a roof and not a tree", "0 or 1"],
            ["gap_id, acres", "Number of the canopy gap, largest first, and its area", "None; acres"],
-           ["stream_order, drains_acres", "Strahler order of a flow line, and the land that drains to its lower end", "None; acres"], ["kind, staff_review", "First guess at the cause of a ground change, and a blank for the reviewer", "Text"],
+           ["stream_order, drains_acres", "Strahler order of a flow line, and the land that drains to its lower end", "None; acres"], ["in_lake, lake_ft", "Whether a flow line is mostly inside a lake or pond, and the length of it that is", "Yes or No; feet"], ["kind, staff_review", "First guess at the cause of a ground change, and a blank for the reviewer", "Text"],
            ["cut_yd3, fill_yd3, net_yd3", "Volume lost, volume gained, and gained minus lost", "Cubic yards"], ["brush_pct", "Share of the place under vegetation 1 to 6 meters tall", "Percent"], ["times_usual", "Change compared with the usual difference around it; under 6 is weak evidence", "Ratio"]],
           [3100, 4460, 1800])
 

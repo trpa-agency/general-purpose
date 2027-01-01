@@ -69,7 +69,7 @@ FEATURES = list(load_config()["vegetation"]["names"].values())
 HOME = {**{n: "vegetation" for n in FEATURES}, load_config()["hydro"]["name"]: "hydro", load_config()["ground_change"]["name"]: "ground_change"}
 COLUMNS = {"TreeTops_LiDAR_2022": ["tree_id", "height_m", "crown_m2", "crown_diam_m", "elev_m", "on_building"], "CanopyGaps_LiDAR_2022": ["gap_id", "acres"]}
 COLUMNS["TreeCrowns_LiDAR_2022"] = COLUMNS["TreeTops_LiDAR_2022"]
-COLUMNS["FlowLines_LiDAR_2022"] = [f for f, _ in hydro.LINE_FIELDS]; COLUMNS["GroundChange_LiDAR_2010_2022"] = [f for f, _ in change.SITE_FIELDS]
+COLUMNS["FlowLines_LiDAR_2022"] = [f for f, _ in hydro.LINE_FIELDS + hydro.LAKE_FIELDS]; COLUMNS["GroundChange_LiDAR_2010_2022"] = [f for f, _ in change.SITE_FIELDS]
 
 
 @pytest.mark.parametrize("name", list(HOME))

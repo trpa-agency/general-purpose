@@ -145,6 +145,8 @@ hydro:
   block_m: 2000
   workers: 6
   stream_acres: 5                      # a flow line starts where this much land drains to it
+  lakes: [{source: "https://maps.trpa.org/server/rest/services/DataDownloader_SoilsandHydro/MapServer/29", where: "FType IN (390, 436)"}]   # lakes, ponds, and reservoirs. A lake is flat, so flow lines cross it as straight paths
+  lake_share: 0.5                      # a flow line with more than this share of its length inside one of them gets in_lake = Yes; lake_ft holds the feet inside for every line
   rule:
     min_cut_m: 0.5                     # a 2010 culvert cut is at least this deep, and 2022 still has the fill
     min_cut_m2: 8                      # and this large, with half of that on pavement

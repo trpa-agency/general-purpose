@@ -161,7 +161,12 @@ foreach ($stage in "hydro","publish") { & $py scripts\lidar_server.py $stage; if
 - Road fills are opened where the 2010 raster has a culvert cut in on pavement, then along the easiest path out of what still ponds. That path follows any channel the 2010 raster shows open. A short blockage on a mapped stream is opened too, unless there is more than 1,000 square meters of fill along that stream nearby, which means the creek was moved. Settings are under `hydro.rule`.
 - `stream_acres` sets where a flow line starts, 5 acres by default. After changing it, delete the `_out` files in that folder and rerun.
 - Where 2022 has no ground, 2010 fills it. That is mostly the northeast edge, where Incline, Third, and Wood Creeks start. The log gives the acres.
-- Flow stops at Lake Tahoe. Other lakes are flat, and lines run through them.
+- Flow stops at Lake Tahoe. Other lakes are flat, and lines run through them as straight paths. The layer marks those lines: `in_lake` is Yes where more than half of a line is inside a mapped lake or pond (`hydro.lake_share`), and `lake_ft` is the feet inside one for every line.
+- To rebuild only the flow line layer from the watersheds already done, for example after changing `hydro.lake_share`, run `flowlines` and then `publish`. It takes about a minute and does not need Spatial Analyst:
+
+```powershell
+& $py scripts\lidar_server.py flowlines
+```
 
 ## 6. Metadata
 

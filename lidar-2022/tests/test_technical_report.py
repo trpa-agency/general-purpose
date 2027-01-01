@@ -159,3 +159,23 @@ def test_the_stream_comparison_and_the_basin_flow_map_come_with_the_basin_run(tm
     r = later(flow_lines=[{"stream_order": 1, "miles": 4321.5}, {"stream_order": 2, "miles": 1000.0}]); got = text(r, tmp_path)
     assert "94 percent of the length has a flow line within 30 meters" in got and "155 miles" in got and "Figure 4. Flow lines across the Basin" in got and "Flow lines cross lakes as straight lines" in now
     got = text(later(flow_lines=None), tmp_path); assert "perennial streams" not in got and "155 miles" not in got and "Figure 4. Flow lines in the Wood Creek watershed" in got
+
+
+MARKED = [{"stream_order": 1, "miles": 1407.4, "lake_miles": 80.2, "marked_lines": 500, "marked_miles": 85.0, "marked_lake_miles": 70.0}, {"stream_order": 2, "miles": 938.2, "lake_miles": 40.1, "marked_lines": 200, "marked_miles": 45.0, "marked_lake_miles": 38.0}]
+
+
+def test_lake_crossings_come_from_the_layer_once_it_marks_them(tmp_path):
+    got = text(later(flow_lines=MARKED, drainage=None), tmp_path)
+    assert "120 miles of flow lines, 5 percent of the total, lie inside mapped lakes and ponds other than Lake Tahoe" in got and "155 miles" not in got
+    assert "The in_lake field marks the 700 lines that are more than half inside one" in got and "Those lines hold 108 of the 120 miles, along with 22 miles outside a lake" in got and "lake_ft" in got
+    assert "Miles in lakes" in got and "Leave out the lines where in_lake is Yes" in got and "Erase the lines inside lake polygons" not in got
+    plain_run = text(later(flow_lines=[{"stream_order": 1, "miles": 4321.5}]), tmp_path); assert "Erase the lines inside lake polygons" in plain_run and "Miles in lakes" not in plain_run and "The in_lake field marks" not in plain_run
+
+
+def test_the_appendix_shows_how_to_rebuild_the_flow_lines_alone(how_to):
+    t, code = how_to; assert any("lidar_server.py flowlines" in c for c in code)
+
+
+def test_the_lake_miles_add_up_as_a_reader_would_add_them(tmp_path):
+    rows = [{"stream_order": 1, "miles": 3028.5, "lake_miles": 156.5, "marked_lines": 891, "marked_miles": 155.8, "marked_lake_miles": 136.9}]
+    got = text(later(flow_lines=rows, drainage=None), tmp_path); assert "Those lines hold 137 of the 156 miles" in got and "The other 19 miles are on lines" in got          # 137 and 19 make 156
