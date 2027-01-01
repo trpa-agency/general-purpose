@@ -470,20 +470,23 @@ def register():
 
 STAGE_WORK = {"check": "Tests folders, software, and services", "preflight": "Reads tile headers and picks tiles", "tiles": "Makes surfaces and counts for each tile", "merge": "Joins 30-meter layers", "terrain": "Makes 10-meter terrain layers", "fuels": "Makes fuel layers and compares LANDFIRE",
               "heights": "Makes height statistics on two grids", "basin1m": "Joins 1-meter surfaces; makes slope and hillshade", "structure1m": "Makes 1-meter cover and understory share", "trees": "Finds treetops and crowns", "gaps": "Finds canopy gaps", "vegetation": "Writes the vegetation geodatabase",
-              "change": "Compares 2010 and 2022 ground", "hydro": "Makes the drainage layers", "publish": "Copies products to the project drive"}
+              "change": "Compares 2010 and 2022 ground", "hydro": "Makes the drainage layers", "flowlines": "Joins the flow lines again and marks lakes", "publish": "Copies products to the project drive"}
+ONLY_IF_RUN = {"flowlines"}          # hydro does this work itself, so a run without it is not missing a stage
 
 
 def record():
-    section(15); p("Processing ran on a TRPA server with 32 gigabytes of memory. Source tiles were only read, never changed.")
+    section(15); p("Processing ran on a TRPA server with 32 gigabytes of memory. Source tiles were only read, never changed."); f = R["flow_lines"]
+    basin = [["Dec. 31", "Ground change and drainage for the whole Basin, on the server", f"{n(sum(k['sites'] for k in R['ground_change']))} places where the ground changed, and {n((R.get('drainage') or {}).get('miles') or sum(x['miles'] for x in f))} miles of flow lines"]] if f else []
+    lakes = [["Jan. 1, 2027", "Flow lines joined again to mark the ones that cross lakes", f"{n(sum(x['marked_lines'] for x in f))} lines marked"]] if marked() and "flowlines" in R["runs"] else []
     table([["Date (2026)", "What ran", "What came of it"],
            ["Dec. 23 to 24", "First Basin-wide run, then fuels, height statistics, and the six-tile tree test", "Canopy base height failed its test. The OFO tree rules were chosen"],
            ["Dec. 28", "Added four tiles missing from the archive. First Basin-wide trees, gaps, and 1-meter cover", "Too many very tall trees, which turned out to be clouds"],
            ["Dec. 29", "Every land tile again with the cloud check. Slope in percent added", "Very tall treetops fell by about 90 percent. Roofs were still in the canopy"],
            ["Dec. 29", "Ground change for the Basin and drainage for Wood Creek, on a workstation", "Found the seams in the 2010 raster and false ground at survey edges"],
-           ["Dec. 30", "Tiles with buildings again, with roofs removed and edges trimmed", "Finished" if roofs_out("vegetation") else "Running when this draft was written"]], [1400, 4300, 3660], "Run history")
+           ["Dec. 30", "Tiles with buildings again, with roofs removed and edges trimmed", "Finished" if roofs_out("vegetation") else "Running when this draft was written"], *basin, *lakes], [1400, 4300, 3660], "Run history")
     order = [s for s in STAGE_WORK if s in R["runs"]]
     table([["Stage", "What it does", "Latest full run finished", "Minutes"], *[[s, STAGE_WORK[s], f"{date(R['runs'][s]['end'])}, {R['runs'][s]['end'][11:16]}", f"{R['runs'][s]['minutes']:.0f}" if R["runs"][s]["minutes"] >= 1 else "Under 1"] for s in order]], [1400, 4260, 2600, 1100], "Latest full run of each stage")
-    p("Finished tiles are reused, so a later run can take less time than a first one." + ("" if set(STAGE_WORK) <= set(R["runs"]) else " Not yet run on the server: " + ", ".join(s for s in STAGE_WORK if s not in R["runs"]) + "."))
+    p("Finished tiles are reused, so a later run can take less time than a first one." + ("" if set(STAGE_WORK) - ONLY_IF_RUN <= set(R["runs"]) else " Not yet run on the server: " + ", ".join(s for s in STAGE_WORK if s not in R["runs"] and s not in ONLY_IF_RUN) + "."))
     v = {{"osgeo": "GDAL", "yaml": "PyYAML"}.get(k, k): x for k, x in R["packages"].items()}
     table([["Item", "Where or what"], ["Code, and how to run it", "Appendix D"], ["Software", "ArcGIS Pro Python, with " + ", ".join(f"{k} {x}".strip() for k, x in v.items())], ["Logs, tile lists, and settings of each run", "run_records in the product folder"], ["Numbers in this report", "run_records/results.json"], ["Automated tests", "The tests folder. They run on made-up data with known answers"]], [3200, 6160], "Code and records")
 

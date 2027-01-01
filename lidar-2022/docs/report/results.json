@@ -1,5 +1,5 @@
 {
- "made": "2026-12-31 21:12",
+ "made": "2027-01-01 08:13",
  "runs": {
   "check": {
    "start": "2026-12-28 09:07:34",
@@ -27,9 +27,9 @@
    "minutes": 2.6
   },
   "publish": {
-   "start": "2026-12-31 14:23:00",
-   "end": "2026-12-31 14:25:36",
-   "minutes": 2.6
+   "start": "2027-01-01 08:10:20",
+   "end": "2027-01-01 08:12:26",
+   "minutes": 2.1
   },
   "basin1m": {
    "start": "2026-12-30 11:58:15",
@@ -80,6 +80,11 @@
    "start": "2026-12-31 12:55:07",
    "end": "2026-12-31 14:22:51",
    "minutes": 87.7
+  },
+  "flowlines": {
+   "start": "2027-01-01 08:09:45",
+   "end": "2027-01-01 08:10:12",
+   "minutes": 0.4
   }
  },
  "tiles": {
@@ -711,31 +716,59 @@
  "flow_lines": [
   {
    "stream_order": 1,
-   "miles": 1638.9
+   "miles": 1638.9,
+   "lake_miles": 82.7,
+   "marked_lines": 287,
+   "marked_miles": 82.7,
+   "marked_lake_miles": 73.4
   },
   {
    "stream_order": 2,
-   "miles": 713.9
+   "miles": 713.9,
+   "lake_miles": 38.9,
+   "marked_lines": 254,
+   "marked_miles": 37.8,
+   "marked_lake_miles": 32.5
   },
   {
    "stream_order": 3,
-   "miles": 353.5
+   "miles": 353.5,
+   "lake_miles": 18.5,
+   "marked_lines": 179,
+   "marked_miles": 18.7,
+   "marked_lake_miles": 16.2
   },
   {
    "stream_order": 4,
-   "miles": 190.8
+   "miles": 190.8,
+   "lake_miles": 8.5,
+   "marked_lines": 112,
+   "marked_miles": 8.8,
+   "marked_lake_miles": 7.6
   },
   {
    "stream_order": 5,
-   "miles": 91.6
+   "miles": 91.6,
+   "lake_miles": 4.4,
+   "marked_lines": 43,
+   "marked_miles": 4.3,
+   "marked_lake_miles": 4.0
   },
   {
    "stream_order": 6,
-   "miles": 35.6
+   "miles": 35.6,
+   "lake_miles": 3.5,
+   "marked_lines": 16,
+   "marked_miles": 3.5,
+   "marked_lake_miles": 3.3
   },
   {
    "stream_order": 7,
-   "miles": 4.2
+   "miles": 4.2,
+   "lake_miles": 0.0,
+   "marked_lines": 0,
+   "marked_miles": 0.0,
+   "marked_lake_miles": 0.0
   }
  ],
  "basin": {

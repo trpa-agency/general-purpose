@@ -179,3 +179,12 @@ def test_the_appendix_shows_how_to_rebuild_the_flow_lines_alone(how_to):
 def test_the_lake_miles_add_up_as_a_reader_would_add_them(tmp_path):
     rows = [{"stream_order": 1, "miles": 3028.5, "lake_miles": 156.5, "marked_lines": 891, "marked_miles": 155.8, "marked_lake_miles": 136.9}]
     got = text(later(flow_lines=rows, drainage=None), tmp_path); assert "Those lines hold 137 of the 156 miles" in got and "The other 19 miles are on lines" in got          # 137 and 19 make 156
+
+
+def test_the_run_record_reaches_the_basin_runs_and_the_lake_marks(tmp_path):
+    r = later(flow_lines=MARKED, drainage=None); r["runs"]["flowlines"] = {"start": "2027-01-01 08:09:45", "end": "2027-01-01 08:10:12", "minutes": 0.4}; got = text(r, tmp_path); places = sum(k["sites"] for k in r["ground_change"])
+    assert f"Dec. 31\nGround change and drainage for the whole Basin, on the server\n{places:,} places where the ground changed, and 2,346 miles of flow lines" in got
+    assert "Jan. 1, 2027\nFlow lines joined again to mark the ones that cross lakes\n700 lines marked" in got and "flowlines\nJoins the flow lines again and marks lakes\nJan. 1, 2027, 08:10\nUnder 1" in got
+    del r["runs"]["flowlines"]; got = text(r, tmp_path)          # a later full run marks lakes in hydro itself, so this step is not one that is missing
+    assert "Flow lines joined again" not in got and "flowlines\nJoins" not in got and "Not yet run on the server" not in got
+    assert "for the whole Basin, on the server" not in text(later(flow_lines=None), tmp_path)
