@@ -45,9 +45,9 @@ def after_drainage(**drainage):
 
 def test_drainage_is_reported_for_the_basin_once_it_has_run():
     got = text(after_drainage())
-    for want in ("about 2,300 miles of flow lines", "2,346 miles of flow lines", "64 watersheds", "5,117", "4,065", "1,302 acres", "60 percent", "2.3 GB", "0.4 GB", "1.7 GB"):
+    for want in ("about 2,300 miles of flow lines", "2,346 miles of flow lines", "64 watersheds", "5,117", "4,065", "60 percent", "2.3 GB", "0.4 GB", "1.7 GB"):
         assert want in got, want
-    for stale in ("come next", "Drainage, test area", "estimated from the test watershed", "GB*", "Run the ground change and drainage steps", "earlier run on a workstation"):
+    for stale in ("1,302", "filled from the 2010", "come next", "Drainage, test area", "estimated from the test watershed", "GB*", "Run the ground change and drainage steps", "earlier run on a workstation"):
         assert stale not in got, stale
 
 
@@ -55,6 +55,10 @@ def test_drainage_counts_are_left_out_when_the_logs_cannot_give_them():
     said = lambda r: next(x for x in text(r).split("\n") if "miles of flow lines in" in x)
     r = after_drainage(culverts=None, paths=None, acres_from_2010=None); got = said(r); assert "2,346 miles of flow lines in 64 watersheds" in got and "None" not in got and "more paths" not in got and "filled from" not in got
     r["drainage"] = None; got = said(r); assert "2,346 miles of flow lines in 64 watersheds" in got and "None" not in got
+
+
+def test_the_total_is_the_one_the_run_logged_not_the_sum_of_rounded_rows():
+    assert "2,347 miles of flow lines in 64 watersheds" in text(after_drainage(miles=2347))
 
 
 def test_drainage_stays_a_test_until_the_basin_run():
@@ -66,4 +70,9 @@ def test_drainage_stays_a_test_until_the_basin_run():
 
 def test_the_slides_not_looked_at_follow_the_count():
     r = copy.deepcopy(RESULTS); slides = next(k for k in r["ground_change"] if "slide" in k["kind"]); debris = next(k for k in r["ground_change"] if "debris" in k["kind"]); slides["sites"], debris["sites"] = 13, 4
-    assert "The other 13 may be errors" in text(r)
+    assert "The other 13 may be errors in the 2010 or the 2022 surface" in text(r)
+
+
+def test_the_basin_flow_map_and_the_stream_check_come_with_the_basin_run():
+    got = text(after_drainage()); assert "Figure 8. Flow lines across the Basin" in got and "94 percent of the length of year-round streams" in got and "cross lakes and ponds as straight lines" in got
+    r = copy.deepcopy(RESULTS); r["flow_lines"] = None; r.pop("drainage", None); got = text(r); assert "Figure 8. Flow lines in the Wood Creek watershed" in got and "year-round streams" not in got and "straight lines" not in got

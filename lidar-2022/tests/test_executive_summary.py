@@ -17,10 +17,11 @@ def text(results):
 
 
 def test_counts_come_from_the_results_file():
-    now = text(RESULTS); assert "299 places" in now and "97 percent" in now
+    review = sum(k["sites"] for k in RESULTS["ground_change"] if not k["kind"].startswith(("Uncertain", "Likely snow")))
+    now = text(RESULTS); assert f"{review:,} places" in now and "97 percent" in now
     changed = copy.deepcopy(RESULTS)
     next(k for k in changed["ground_change"] if "grading" in k["kind"])["sites"] += 1000; changed["basin"]["data_acres"] = changed["basin"]["land_acres"] * .5
-    then = text(changed); assert "1,299 places" in then and "50 percent" in then
+    then = text(changed); assert f"{review + 1000:,} places" in then and "50 percent" in then
 
 
 def test_the_2010_price_is_not_called_savings():
@@ -33,5 +34,5 @@ def test_it_says_what_is_not_settled_and_is_short():
 
 
 def test_drainage_is_a_test_until_the_basin_run():
-    assert "one watershed" in text(RESULTS)
+    assert "one watershed" in text({**RESULTS, "flow_lines": None})
     assert "one watershed" not in text({**RESULTS, "flow_lines": [{"stream_order": 1, "miles": 10.0}]})

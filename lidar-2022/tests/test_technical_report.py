@@ -75,7 +75,7 @@ def test_the_roof_warning_goes_away_after_the_last_run(tmp_path, now):
 def test_drainage_changes_from_a_test_to_basin_results(tmp_path, now):
     if not RESULTS["flow_lines"]:
         assert "has not been run for the whole Basin" in now
-    r = later(flow_lines=[{"stream_order": 1, "miles": 4321.5}, {"stream_order": 2, "miles": 1000.0}]); r["runs"]["hydro"] = {"start": "2026-12-31 01:00:00", "end": "2026-12-31 05:00:00", "minutes": 240.0}; got = text(r, tmp_path)
+    r = later(flow_lines=[{"stream_order": 1, "miles": 4321.5}, {"stream_order": 2, "miles": 1000.0}], drainage=None); r["runs"]["hydro"] = {"start": "2026-12-31 01:00:00", "end": "2026-12-31 05:00:00", "minutes": 240.0}; got = text(r, tmp_path)
     assert "has not been run for the whole Basin" not in got and "4,322" in got and "5,322 miles" in got
 
 
@@ -144,6 +144,18 @@ def test_the_roof_check_is_reported_once_the_last_run_is_in(tmp_path):
 def test_basin_drainage_reports_its_culverts_and_cuts_when_the_logs_give_them(tmp_path):
     r = later(flow_lines=[{"stream_order": 1, "miles": 4321.5}, {"stream_order": 2, "miles": 1000.0}]); r["runs"]["hydro"] = {"start": "2026-12-31 01:00:00", "end": "2026-12-31 05:00:00", "minutes": 240.0}
     r["drainage"] = {"watersheds": 64, "acres": 205610, "culverts": 5117, "acres_from_2010": 1302, "paths": 4065, "flow_lines": 12345, "miles": 5322}; got = text(r, tmp_path)
-    assert "5,117 culverts" in got and "4,065 more paths" in got and "1,302 acres" in got and "12,345 flow lines" in got
+    assert "12,345 flow lines that total 5,323 miles" in text({**r, "drainage": {**r["drainage"], "miles": 5323}}, tmp_path)          # the total the run logged, not the sum of rounded rows
+    assert "5,117 culverts" in got and "4,065 more paths" in got and "12,345 flow lines that total 5,322 miles" in got and "1,302" not in got          # the acres filled from 2010 cover whole blocks, not the watersheds, so they are not printed
     r["drainage"] = {**r["drainage"], "culverts": None, "paths": None, "acres_from_2010": None}; got = next(x for x in text(r, tmp_path).split("\n") if "The Basin has" in x)
     assert "5,322 miles" in got and "None" not in got and "more paths" not in got and "filled from" not in got
+
+
+def test_the_slides_looked_at_follow_the_count_and_the_cliff_beside_a_gap_is_a_known_issue(tmp_path, now):
+    r = later(); slides = next(k for k in r["ground_change"] if "slide" in k["kind"]); debris = next(k for k in r["ground_change"] if "debris" in k["kind"]); slides["sites"], debris["sites"] = 13, 4; got = text(r, tmp_path)
+    assert "all 17 possible slides" in got and "The other 13 may be errors in the 2010 or the 2022 surface" in got and "A cliff beside a hole in the 2022 ground can be labeled a slide" in now
+
+
+def test_the_stream_comparison_and_the_basin_flow_map_come_with_the_basin_run(tmp_path, now):
+    r = later(flow_lines=[{"stream_order": 1, "miles": 4321.5}, {"stream_order": 2, "miles": 1000.0}]); got = text(r, tmp_path)
+    assert "94 percent of the length has a flow line within 30 meters" in got and "155 miles" in got and "Figure 4. Flow lines across the Basin" in got and "Flow lines cross lakes as straight lines" in now
+    got = text(later(flow_lines=None), tmp_path); assert "perennial streams" not in got and "155 miles" not in got and "Figure 4. Flow lines in the Wood Creek watershed" in got

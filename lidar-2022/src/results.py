@@ -84,7 +84,7 @@ def gap_sizes(run: dict) -> list:
 def drainage(runs: list):
     """Basin-wide drainage numbers from the hydro logs, or None before a full run has finished. A block's culverts and cuts are logged only by the run that made it, and a later run keeps
     the blocks a trial or a stopped run made. So those counts are added back through the runs until every block of the last full run is accounted for, and are None when the logs do not
-    account for each block exactly once."""
+    account for each block exactly once. acres_from_2010 is counted over whole 2 km blocks, so it takes in ground outside the watersheds; the reports do not print it."""
     mine = [r for r in runs if r["stage"] == "hydro"]; last = max((i for i, r in enumerate(mine) if r["end"] and not r["trial"]), default=None)
     if last is None:
         return None

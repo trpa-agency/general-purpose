@@ -98,11 +98,13 @@ ISSUES = [
     ("broken2010", 10, "The archive copy of the 2010 bare earth cannot be opened", "Anyone who opens the 2010 file in the archive. Its .ige and .rde data files are missing.", "Open", "Use the 2010 bare earth raster in SDE, and restore or remove the archive copy."),
     ("culverts2010", 10, "Culvert cuts in 2010 look like thin fill", "The 2-meter change raster. The 2010 surface has culverts cut through road fills, and 2022 does not.", "Handled", "They are left out of the mapped places but still show in the raster."),
     ("lookalike", 10, "Snow, brush, and cliffs can look like moved ground", "Ground change places. Snowbanks may also sit in the 2022 ground above about 2,900 meters.", "Handled", "These places are labeled Likely snow or Uncertain. Leave both out of totals."),
+    ("hole2022", 10, "A cliff beside a hole in the 2022 ground can be labeled a slide", "Ground change places. One place on a cliff at about 3,000 meters (38.8657, -119.8858) sits against a hole in the 2022 ground. The final run labels it a possible slide. It does not look like one.", "Open", "Look at the 2022 ground for missing cells before trusting a possible slide on a cliff."),
     ("small", 10, "Small and narrow changes are missed", "Ground change places. Changes under about 0.5 meters deep or 6 meters wide are not found.", "By design", "Use a site survey for small projects."),
     ("leads", 10, "Ground change places are leads, not findings", "The cause of every place is a first guess. No geologist or permit reviewer has looked at them.", "Open", "Review {review} places, largest first, and fill in staff_review."),
     ("pipes", 11, "Flow lines leave out storm drains and some culverts", "Flow direction, accumulation, and flow lines, mostly in developed areas.", "Open", "Compare with TRPA's culvert and storm drain records. Check a crossing before relying on it."),
     ("edge2010", 11, "2010 ground fills the northeast edge", "Drainage near Incline Village. It lets creeks keep their headwaters, but it is 12 years older.", "By design", "Do not use the hydro-enforced surface for elevation there."),
     ("moved", 11, "Channels that were moved stay filled", "Drainage along the Upper Truckee River. The old channel is not opened, because the river was moved.", "By design", "None."),
+    ("lakes", 11, "Flow lines cross lakes as straight lines", "Flow lines and stream order inside lakes and ponds other than Lake Tahoe. A lake is treated as flat, so each stream that enters one runs straight to the outlet beside the others.", "By design", "Erase the lines inside lake polygons before mapping streams or adding up their length."),
     ("paving", 12, "Laser strength alone does not separate pavement", "Any update of impervious surface. It was right about 72 percent of the time on the test tile.", "Open", "Add aerial imagery with a near-infrared band, taken close to 2022."),
     ("cbh", 13, "Canopy base height is not believable", "cbh_30m, cbh_landfire_units, and their difference layers. Most cells sit at the 2-meter minimum the method allows.", "Do not use", "Do not publish, share, or model with it. Use LANDFIRE."),
     ("fuelcal", 13, "Bulk density and fuel load are not calibrated", "The cbd and cfl layers. Leaf mass comes from conifers in the Pacific Northwest, and wood density is assumed.", "Open", "Treat them as patterns, not amounts, until they are compared with field fuel data."),
@@ -353,7 +355,7 @@ def gaps():
 
 
 def change():
-    section(10); BRIEF[0] = "ground change"; g = R["ground_change"]; rev = [k for k in g if to_review(k)]; moved = lambda k: k["cut_yd3"] + k["fill_yd3"]; vol = sum(map(moved, rev)); grade = next(k for k in g if "grading" in k["kind"])
+    section(10); BRIEF[0] = "ground change"; g = R["ground_change"]; rev = [k for k in g if to_review(k)]; moved = lambda k: k["cut_yd3"] + k["fill_yd3"]; vol = sum(map(moved, rev)); grade = next(k for k in g if "grading" in k["kind"]); slides = sum(k["sites"] for k in g if "slide" in k["kind"] or "debris" in k["kind"])
     brief("dtm_1m; DEM_BareEarth_LiDAR_2010 (2-meter cells, flown Aug. 2010); mapped buildings, paving, lakes, and streams; chm_1m", "lidar_ground_change_2010_2022_2m and GroundChange_LiDAR_2010_2022", "scripts/lidar_server.py change; src/change.py", "ground_change.rule", "change")
     h2("Method")
     bullets(["**Match the cells.** The 2022 ground is averaged to the 2-meter cells of the 2010 raster.",
@@ -367,12 +369,12 @@ def change():
     p(f"Of {n(sum(k['sites'] for k in g))} places, {n(sum(k['sites'] for k in rev))} are worth a review. The rest are uncertain or look like snow. Likely grading makes up {pct(100 * moved(grade) / vol)} of the volume in the places to review.")
     bullets(["**The largest is northeast of Meyers.** About 20 acres changed, in the shape of an engineered cap. It may be the Meyers Landfill, which LT Info lists as capped in 2011 and 2012. The location still has to be confirmed.",
              "**Known projects show up.** The event center excavation in Stateline and the soil placed on the golf course match a June 2021 news report (Tahoe Daily Tribune, 2021). The Upper Truckee River beside the airport shows the old channel filled, and the dam at the former Incline Lake shows as removed.",
-             "**Slides are few and small.** Looking at all 14 possible slides, rockfalls, and debris flows by eye, four are convincing: near Luther Pass (38.8068, -119.9783), on the west shore (39.0517, -120.1261), in the southeast (38.8564, -119.9516), and on the west side (39.1361, -120.1813). The other 10 may be errors in the 2010 surface."])
+             f"**Slides are few and small.** Looking at all {n(slides)} possible slides, rockfalls, and debris flows by eye, four are convincing: near Luther Pass (38.8068, -119.9783), on the west shore (39.0517, -120.1261), in the southeast (38.8564, -119.9516), and on the west side (39.1361, -120.1813). The other {n(slides - 4)} may be errors in the 2010 or the 2022 surface."])
     p("Volumes are the difference between two surfaces. Soil that was dug up and put back at the same height does not count, and stockpiles do. Appendix C lists the largest places.")
     image("f_change_sites.png", 4.8, "Five rows of ground surfaces from 2010 and 2022 with a map of the change: a large graded site, an excavation, a filled river channel, a bluff failure, and a rock deposit", "Figure 3. Examples of ground change. Red is lower and blue is higher in 2022.")
     h2("Checks")
     bullets(["The largest places and every possible slide were looked at in both surfaces. That is how the 2010 seams, the thick alder, and the snowbanks were found and handled.", "The offset step recovers known shifts on made-up terrain, seams included.", "The places have not been compared with permits or visited."])
-    issues("mosaic2010", "broken2010", "culverts2010", "lookalike", "small", "leads")
+    issues("mosaic2010", "broken2010", "culverts2010", "lookalike", "hole2022", "small", "leads")
 
 
 def drainage():
@@ -388,17 +390,23 @@ def drainage():
     h2("Results")
     if f:
         miles = sum(x["miles"] for x in f); d = R.get("drainage") or {}; has = lambda *keys: all(d.get(k) is not None for k in keys)
-        p((f"The Basin has {n(d['flow_lines'])} flow lines that total {n(miles)} miles." if has("flow_lines") else f"The Basin has {n(miles)} miles of flow lines.") + " They include ditches and swales, so this is not a count of stream miles."
-          + (f" The run reused {n(d['culverts'])} culverts and other openings from the 2010 surface and cut {n(d['paths'])} more paths through road fills and other blockages." if has("culverts", "paths") else "")
-          + (f" Where 2022 has no ground, {n(d['acres_from_2010'])} acres were filled from the 2010 surface." if has("acres_from_2010") else ""))
+        p((f"The Basin has {n(d['flow_lines'])} flow lines that total {n(d.get('miles') or miles)} miles." if has("flow_lines") else f"The Basin has {n(miles)} miles of flow lines.") + " They include ditches and swales, so this is not a count of stream miles."
+          + (f" The run reused {n(d['culverts'])} culverts and other openings from the 2010 surface and cut {n(d['paths'])} more paths through road fills and other blockages." if has("culverts", "paths") else ""))
         table([["Stream order", "Miles", "Share"], *[[str(int(x["stream_order"])), n(x["miles"]), share(100 * x["miles"] / miles)] for x in f]], [3600, 2700, 3060], "Flow lines by stream order")
     else:
         p("This step has not been run for the whole Basin. It was tested on Wood Creek in Incline Village, where it reused about 330 culverts and other blockages from the 2010 surface, cut 270 more paths, and mapped about 21 miles of flow lines.")
-    image("f_flow.png", 6.0, "Two maps of flow lines on shaded ground. Left, the Wood Creek watershed from its headwaters to the lake. Right, the creek crossing SR 28 in its own channel, with smaller flow lines along streets", "Figure 4. Flow lines in the Wood Creek watershed, Incline Village.")
+    if f:
+        image("f_flow_basin.png", 6.0, "Two maps of flow lines on shaded ground. Left, the whole Basin, with the larger streams drawn wider and an orange box around Wood Creek. Right, every flow line in the Wood Creek watershed, from its headwaters to the lake", "Figure 4. Flow lines across the Basin and in the Wood Creek watershed, Incline Village. The Basin map shows only lines that drain 40 acres or more.")
+    else:
+        image("f_flow.png", 6.0, "Two maps of flow lines on shaded ground. Left, the Wood Creek watershed from its headwaters to the lake. Right, the creek crossing SR 28 in its own channel, with smaller flow lines along streets", "Figure 4. Flow lines in the Wood Creek watershed, Incline Village.")
     h2("Checks")
-    bullets(["On Wood Creek, an early version left the channel above SR 28, because fill blocked a short stretch beside lower ground. The rule for short blockages fixed it. The mapped flow now follows the creek to the lake.",
+    bullets(([  # one-time comparison of the Dec. 31, 2026 flow lines (23,857 lines) with NHD Flowline and the NHD lakes TRPA serves, on a 10-meter grid
+             "**Mapped streams have a flow line.** On Dec. 31, 2026, the flow lines were compared with the NHD flowlines that TRPA serves, inside the 64 watersheds. Of 387 miles of perennial streams, 94 percent of the length has a flow line within 30 meters, and 98 percent within 60 meters. For 194 miles of named streams it is 93 and 98 percent. For 1,453 miles of ephemeral streams it is 65 and 80 percent. Trout Creek and Big Meadow Creek (77 percent within 30 meters) and Third Creek (81 percent) match least.",
+             "**Most small flow lines are not in NHD.** Of the flow lines that drain more than 1 square mile, 86 percent of the length is within 30 meters of an NHD line. Of those that drain 5 to 40 acres, 48 percent is.",
+             "**Lakes add length.** About 155 miles of flow lines, 5 percent of the total, lie inside mapped lakes and ponds other than Lake Tahoe."] if f else []) + [
+             "On Wood Creek, an early version left the channel above SR 28, because fill blocked a short stretch beside lower ground. The rule for short blockages fixed it. The mapped flow now follows the creek to the lake.",
              "Flow accumulation is calculated by TRPA code because it is about 35 times faster. It gave the same value as ArcGIS in every cell compared."])
-    issues("pipes", "edge2010", "moved")
+    issues("pipes", "edge2010", "moved", "lakes")
 
 
 def buildings():
